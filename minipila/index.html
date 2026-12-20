@@ -61,7 +61,7 @@ footer{padding:24px 20px 90px;font-size:13px;color:var(--muted);text-align:cente
     <h1>Міні-пила на акумуляторі</h1>
     <p class="sub">Обрізка саду і дрова без бензину, шуму та дротів. Тримається однією рукою.</p>
     <div class="chips"><span>2 акумулятори 48V</span><span>Шина 15 см</span><span>Кейс і зарядка</span></div>
-    <div class="price"><b>1399 грн</b><span>Оплата при отриманні<br>Доставка Новою поштою</span></div>
+    <div class="price"><b>1300 грн</b><span>Оплата при отриманні<br>Доставка Новою поштою</span></div>
     <a class="btn" href="#order">Замовити</a>
   </div>
 </section>
@@ -133,7 +133,7 @@ footer{padding:24px 20px 90px;font-size:13px;color:var(--muted);text-align:cente
     <div><label for="name">Ім'я</label><input id="name" name="name" autocomplete="name" required placeholder="Ваше ім'я"></div>
     <div><label for="phone">Телефон</label><input id="phone" name="phone" type="tel" autocomplete="tel" required placeholder="+38 (0__) ___-__-__"></div>
     <div><label for="qty">Кількість</label><select id="qty" name="qty"><option>1</option><option>2</option><option>3</option></select></div>
-    <p class="total">До сплати: <span id="sum">1399</span> грн</p>
+    <p class="total">До сплати: <span id="sum">1300</span> грн</p>
     <button class="btn" type="submit" id="send">Замовити з оплатою при отриманні</button>
     <div class="msg" id="msg" role="status"></div>
   </form>
@@ -144,12 +144,12 @@ footer{padding:24px 20px 90px;font-size:13px;color:var(--muted);text-align:cente
 </footer>
 </div>
 
-<div class="sticky"><a class="btn" href="#order">Замовити за 1399 грн</a></div>
+<div class="sticky"><a class="btn" href="#order">Замовити за 1300 грн</a></div>
 
 <script>
 // Адреса веб-додатку Google Apps Script (закінчується на /exec), який пересилає заявки в Telegram.
 var ORDER_ENDPOINT = "https://script.google.com/macros/s/AKfycbxmty84G6KgCQ1fzogb3FhFsYYTB--F3iIVW6fcExzmzC9Bke1htBgsVJyAuIksL0EJDg/exec";
-var PRICE = 1399;
+var PRICE = 1300;
 var f = document.getElementById('f'), msg = document.getElementById('msg'), sum = document.getElementById('sum'), qty = document.getElementById('qty'), send = document.getElementById('send');
 qty.addEventListener('change', function(){ sum.textContent = PRICE * +qty.value; });
 function show(t, ok){ msg.className = 'msg ' + (ok ? 'ok' : 'err'); msg.textContent = t; }
