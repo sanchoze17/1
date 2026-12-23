@@ -44,16 +44,81 @@ function N(){
 const save = () => G().save();
 function allRecipes(){ return RECIPES.concat((N().myRecipes || []).map(r => ({...r, my:true}))); }
 function recipeById(id){ if (typeof id === 'string' && id.startsWith('raw:')) return rawRecipe(id.slice(4)); return allRecipes().find(r => r.id === id); }
+// цель по весу к дате: сколько ккал в день нужно и реален ли темп (1 кг веса ~ 7700 ккал)
+const fmtD = d => d.toLocaleDateString('ru', {day:'numeric', month:'long', year:'numeric'});
+const fmtKg = x => (Math.round(x*100)/100).toString().replace('.', ',');
+function goalCalc(p, bmr, maint){
+  const w = parseFloat(p.weight), gw = parseFloat(p.goalWeight); const d = p.goalDate ? new Date(p.goalDate + 'T12:00') : null;
+  if (!w || !gw) return null;
+  const delta = gw - w;
+  const maxRate = delta > 0 ? 0.5 : -Math.min(1, w * 0.01);                    // безопасный темп: набор до 0,5 кг/нед, сброс до 1% веса/нед
+  const floor = Math.max(p.sex === 'f' ? 1300 : 1600, Math.round(bmr / 10) * 10);
+  const round10 = x => Math.round(x / 10) * 10;
+  if (Math.abs(delta) < 0.5) return {delta, rate: 0, kcal: maint, need: maint, maintain: true, floor};
+  const realWeeks = Math.abs(delta / maxRate); const realDate = new Date(Date.now() + realWeeks * 7 * 864e5);
+  const days = d && !isNaN(d) ? (d - Date.now()) / 864e5 : 0;
+  if (days < 7) { const kcal = Math.max(floor, round10(maint + maxRate * 1100)); return {delta, noDate: true, maxRate, realDate, realWeeks, kcal, need: kcal, floor}; }
+  const weeks = days / 7, rate = delta / weeks;
+  const fast = delta > 0 ? rate > maxRate + 1e-9 : rate < maxRate - 1e-9;
+  const need = round10(maint + rate * 1100);                                     // 7700 ккал / 7 дней = 1100 ккал на 1 кг в неделю
+  const kcal = Math.max(floor, round10(maint + (fast ? maxRate : rate) * 1100));
+  return {delta, weeks, rate, fast, maxRate, need, kcal, realDate, realWeeks, date: d, floor};
+}
 function targets(){
   const p = N().profile; const g = GOALS[p.goal] || GOALS.mass;
   const age = parseFloat(p.age), h = parseFloat(p.height), w = parseFloat(p.weight);
   if (!age || !h || !w) return null;
   const bmr = 10*w + 6.25*h - 5*age + (p.sex === 'f' ? -161 : 5);
-  const kcal = Math.round((bmr * (p.act || 1.55) + g.d) / 10) * 10;
+  const maint = Math.round(bmr * (p.act || 1.55) / 10) * 10;
+  const gc = goalCalc(p, bmr, maint);
+  const rec = gc ? gc.kcal : Math.round((maint + g.d) / 10) * 10;                  // рекомендованная норма
+  const floor = gc ? gc.floor : 1500;
+  const custom = parseFloat(p.kcalCustom) || 0;
+  const kcal = custom ? Math.max(floor, custom) : rec;
   const pr = Math.round(w * g.p), fat = Math.round(w * g.f);
   const carbs = Math.max(0, Math.round((kcal - pr*4 - fat*9) / 4));
-  return {kcal, p:pr, f:fat, c:carbs, maint: Math.round(bmr * (p.act || 1.55))};
+  return {kcal, p:pr, f:fat, c:carbs, maint, rec, custom: !!custom, gc, floor};
 }
+// текст про цель и темп
+function goalText(t){
+  const g = t && t.gc; if (!g) return '';
+  if (g.maintain) return `Ты уже у цели, держим вес: около ${t.maint} ккал в день.`;
+  const sign = g.delta > 0 ? '+' : '-'; const dir = g.delta > 0 ? 'набрать' : 'сбросить';
+  if (g.noDate) return `Чтобы ${dir} ${fmtKg(Math.abs(g.delta))} кг в безопасном темпе (${sign}${fmtKg(Math.abs(g.maxRate))} кг в неделю), нужно около ${g.kcal} ккал в день. Цель будет примерно к ${fmtD(g.realDate)}.`;
+  let s = `Цель: ${dir} ${fmtKg(Math.abs(g.delta))} кг к ${fmtD(g.date)} (${Math.round(g.weeks)} нед). Это ${sign}${fmtKg(Math.abs(g.rate))} кг в неделю. `;
+  if (g.fast) s += g.delta > 0
+    ? `Это быстрее, чем набирается в основном мышцами (обычно до 0,5 кг в неделю), лишнее уйдёт в жир. Для этого понадобилось бы ${g.need} ккал в день. Реальная дата при +0,5 кг в неделю - ${fmtD(g.realDate)}, под этот темп и считаю: <b>${g.kcal} ккал</b>.`
+    : `Это слишком быстро: безопаснее терять до ${fmtKg(Math.abs(g.maxRate))} кг в неделю, иначе уходят мышцы. Реальная дата - ${fmtD(g.realDate)}, под этот темп и считаю: <b>${g.kcal} ккал</b>.`;
+  else s += `Темп нормальный, для этого нужно <b>${g.kcal} ккал</b> в день (поддержание - около ${t.maint}).`;
+  if (g.kcal > g.need && g.delta < 0) s += ` Ниже ${g.floor} ккал опускаться не стоит.`;
+  return s;
+}
+// своя норма: шаги ±100/200 от расчёта
+function kcalStepper(t, idp){
+  return `<div class="row" style="align-items:center;gap:6px;margin:6px 0">
+    <button class="btn sm" data-kc="-200">−200</button><button class="btn sm" data-kc="-100">−100</button>
+    <div style="flex:1;text-align:center"><input data-kcin="1" inputmode="numeric" value="${t.kcal}" aria-label="Калории в день" style="width:100%;max-width:110px;text-align:center;font-size:20px;font-weight:700;padding:6px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)"><div class="muted small">ккал в день${t.custom ? ` · ${t.kcal - t.rec > 0 ? '+' : ''}${t.kcal - t.rec} к расчёту` : ' · по расчёту'}</div></div>
+    <button class="btn sm" data-kc="100">+100</button><button class="btn sm" data-kc="200">+200</button></div>
+    ${t.custom ? `<button class="btn sm ghost block" data-kc="reset">Вернуть расчёт (${t.rec} ккал)</button>` : ''}`;
+}
+function bindStepper(root, after){
+  const inp = root.querySelector('[data-kcin]');
+  if (inp){ const apply = () => { const v = parseFloat(String(inp.value).replace(/\s/g, '').replace(',', '.')); const t = targets(); if (!t || !v || v === t.kcal) return; setKcal(v - t.kcal, after); };
+    inp.onchange = apply; inp.onkeydown = e => { if (e.key === 'Enter'){ e.preventDefault(); inp.blur(); } }; }
+  root.querySelectorAll('[data-kc]').forEach(b => b.onclick = () => setKcal(b.dataset.kc, after));
+}
+function setKcal(step, after){
+  { const p = N().profile; const t = targets(); if (!t) return;
+    if (step === 'reset') delete p.kcalCustom;
+    else { let v = Math.round((t.kcal + (+step)) / 10) * 10;
+      if (v < t.floor){ v = t.floor; G().toast(`Ниже ${t.floor} ккал не ставлю, это слишком мало`); }
+      if (v > t.maint + 1200){ v = t.maint + 1200; G().toast('Больше уже перебор для набора'); }
+      p.kcalCustom = v === t.rec ? undefined : v; if (p.kcalCustom === undefined) delete p.kcalCustom; }
+    if (N().plan) N().plan = null;
+    save(); after(); }
+}
+// сколько приёмов удобно при такой норме
+const mealsFor = kcal => kcal >= 3200 ? 5 : kcal >= 2400 ? 4 : 3;
 function coverage(r){
   if (!r.ing) return {k:0, missing:[]};
   const pan = new Map(N().pantry.map(x => [x.food, x.g]));
@@ -101,12 +166,13 @@ function vToday(){
     ${bar('Калории', sum.kcal, t && t.kcal)}${bar('Белки, г', sum.p, t && t.p)}${bar('Жиры, г', sum.f, t && t.f)}${bar('Углеводы, г', sum.c, t && t.c)}
     ${t ? `<p class="note" style="margin:6px 0 0">Осталось: ${r0(Math.max(0,t.kcal-sum.kcal))} ккал и ${r0(Math.max(0,t.p-sum.p))} г белка.</p>` : ''}</div>
     <div class="row" style="margin:12px 0"><button class="btn acc block" id="logAdd">＋ Записать еду</button><button class="btn block" id="logPhoto">📷 По фото</button></div>`;
-  for (const m of Object.keys(MEAL)){
+  for (const m of dayMeals(logDate)){
     const items = list.filter(e => e.meal === m); if (!items.length) continue;
     const ms = items.reduce((a, e) => add(a, e), Z());
-    h += `<div class="list-sep">${MEAL[m]} · ${r0(ms.kcal)} ккал</div>`;
-    h += items.map(e => `<div class="ex"><div class="ex-main"><div class="ex-name">${esc(e.name)}${e.g ? ` <span class="muted small">${r0(e.g)} г</span>` : ''}</div>
-      <div class="ex-sub">${mtxt(e)}${e.ai ? ' · оценка ИИ' : ''}</div></div><button class="icon-btn" data-del="${e.id}" aria-label="Удалить">✕</button></div>`).join('');
+    const tm = items[0].t ? ' · ' + new Date(items[0].t).toLocaleTimeString('ru', {hour:'2-digit', minute:'2-digit'}) : '';
+    h += `<div class="list-sep" style="display:flex;justify-content:space-between;align-items:center"><span>${esc(mealLabel(logDate, m))}${tm} · ${r0(ms.kcal)} ккал</span><button class="icon-btn" data-mren="${esc(m)}" aria-label="Переименовать" style="width:30px;height:30px">✎</button></div>`;
+    h += items.map(e => `<div class="ex"><div class="ex-main" data-edit="${e.id}"><div class="ex-name">${esc(e.name)}${e.g ? ` <span class="muted small">${r0(e.g)} г</span>` : ''}</div>
+      <div class="ex-sub">${mtxt(e)}${e.ai ? ' · оценка ИИ' : ''}</div></div><button class="icon-btn" data-edit="${e.id}" aria-label="Изменить">✎</button><button class="icon-btn" data-del="${e.id}" aria-label="Удалить">✕</button></div>`).join('');
   }
   if (!list.length) h += `<div class="empty">Пока ничего не записано за этот день.</div>`;
   NV().innerHTML = h;
@@ -116,15 +182,50 @@ function vToday(){
   $('#logAdd').onclick = () => openAddFood();
   $('#logPhoto').onclick = () => openAddFood('photo');
   NV().querySelectorAll('[data-del]').forEach(b => b.onclick = () => { n.log[logDate] = list.filter(e => e.id !== b.dataset.del); save(); vToday(); });
+  NV().querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editEntry(logDate, b.dataset.edit));
+  NV().querySelectorAll('[data-mren]').forEach(b => b.onclick = () => renameMeal(logDate, b.dataset.mren));
 }
-function guessMeal(){ const h = new Date().getHours(); return h < 11 ? 'breakfast' : h < 16 ? 'lunch' : h < 21 ? 'dinner' : 'snack'; }
+// приёмы пищи в дневнике: «Приём 1, 2, 3…» по порядку, любое количество, можно переименовать
+const MEAL_OLD = {breakfast:'Завтрак', lunch:'Обед', dinner:'Ужин', snack:'Перекус'};
+function mealLabel(d, key){ const nm = (N().mealNames || {})[d] || {}; return nm[key] || (/^m\d+$/.test(key) ? 'Приём ' + key.slice(1) : MEAL_OLD[key] || key); }
+function dayMeals(d){ const keys = []; for (const e of (N().log[d] || [])) if (!keys.includes(e.meal)) keys.push(e.meal); return keys; }
+function nextMealKey(d){ let mx = 0; for (const k of dayMeals(d)) if (/^m\d+$/.test(k)) mx = Math.max(mx, +k.slice(1)); else mx++; let i = mx + 1; while (dayMeals(d).includes('m' + i)) i++; return 'm' + i; }
+function defaultMeal(d){ d = d || logDate || today(); const list = N().log[d] || []; const last = list[list.length - 1];
+  if (last && last.t && Date.now() - last.t < 45 * 60000) return last.meal;   // записываешь в течение 45 минут - тот же приём
+  return nextMealKey(d); }
 function pushLog(items, meal){
   const n = N(); const d = logDate || today();
   n.log[d] = n.log[d] || [];
-  for (const it of items) n.log[d].push({id: G().uid(), meal: meal || guessMeal(), ...it});
+  const m = meal || defaultMeal(d);
+  for (const it of items) n.log[d].push({id: G().uid(), meal: m, t: Date.now(), ...it});
   save();
 }
-function mealSelect(id){ const g = guessMeal(); return `<select id="${id}">${Object.entries(MEAL).map(([k,v]) => `<option value="${k}" ${k===g?'selected':''}>${v}</option>`).join('')}</select>`; }
+function mealSelect(id){ const d = logDate || today(); const def = defaultMeal(d); const keys = dayMeals(d); const nk = nextMealKey(d);
+  return `<select id="${id}">${keys.map(k => `<option value="${k}" ${k===def?'selected':''}>${esc(mealLabel(d, k))}</option>`).join('')}<option value="${nk}" ${nk===def?'selected':''}>${keys.length ? 'Новый приём (' + mealLabel(d, nk) + ')' : mealLabel(d, nk)}</option></select>`; }
+function renameMeal(d, key){
+  G().openSheet(`<h3>Название приёма</h3><div class="field"><label>Например: обед, после тренировки, поздний ужин</label><input id="mnI" value="${esc(mealLabel(d, key))}"></div>
+    <div class="row"><button class="btn acc block" id="mnS">Сохранить</button><button class="btn block" id="mnR">Сбросить</button></div>`);
+  const n = N(); n.mealNames = n.mealNames || {};
+  $('#mnS').onclick = () => { const v = $('#mnI').value.trim(); n.mealNames[d] = n.mealNames[d] || {}; if (v) n.mealNames[d][key] = v; else delete n.mealNames[d][key]; save(); G().closeSheet(); vToday(); };
+  $('#mnR').onclick = () => { if (n.mealNames[d]) delete n.mealNames[d][key]; save(); G().closeSheet(); vToday(); };
+}
+// правка записи в дневнике: название, граммы (КБЖУ пересчитываются), приём
+function editEntry(d, id){
+  const n = N(); const e = (n.log[d] || []).find(x => x.id === id); if (!e) return;
+  const keys = dayMeals(d); const nk = nextMealKey(d);
+  G().openSheet(`<h3>Изменить запись</h3>
+    <div class="field"><label>Название</label><input id="eeN" value="${esc(e.name)}"></div>
+    ${e.g ? `<div class="field"><label>Граммы (КБЖУ пересчитаются)</label><input id="eeG" inputmode="decimal" value="${r0(e.g)}"></div>` : ''}
+    <div class="row"><div class="field" style="flex:1"><label>Ккал</label><input id="eeK" inputmode="decimal" value="${r0(e.kcal)}"></div><div class="field" style="flex:1"><label>Б</label><input id="eeP" inputmode="decimal" value="${r0(e.p)}"></div>
+      <div class="field" style="flex:1"><label>Ж</label><input id="eeF" inputmode="decimal" value="${r0(e.f)}"></div><div class="field" style="flex:1"><label>У</label><input id="eeC" inputmode="decimal" value="${r0(e.c)}"></div></div>
+    <div class="field"><label>Приём пищи</label><select id="eeM">${keys.map(k => `<option value="${k}" ${k===e.meal?'selected':''}>${esc(mealLabel(d, k))}</option>`).join('')}<option value="${nk}">Новый приём (${esc(mealLabel(d, nk))})</option></select></div>
+    <button class="btn acc block" id="eeS">Сохранить</button>`);
+  const num = id => parseFloat(String($(id).value).replace(',', '.')) || 0;
+  const g = $('#eeG'); if (g) g.oninput = () => { const ng = num('#eeG'); if (!e.g || !ng) return; const k = ng / e.g;
+    $('#eeK').value = r0(e.kcal * k); $('#eeP').value = r0(e.p * k); $('#eeF').value = r0(e.f * k); $('#eeC').value = r0(e.c * k); };
+  $('#eeS').onclick = () => { Object.assign(e, {name: $('#eeN').value.trim() || e.name, kcal: num('#eeK'), p: num('#eeP'), f: num('#eeF'), c: num('#eeC'), meal: $('#eeM').value});
+    if (g) e.g = num('#eeG'); save(); G().closeSheet(); vToday(); G().toast('Сохранено'); };
+}
 
 function openAddFood(start){
   let mode = start || 'search';
@@ -239,13 +340,43 @@ function parseLocal(text, eaten){
   }
   return out;
 }
-function previewItems(items, meal, ai){
-  const ok = items.filter(i => !i.unknown);
-  const sum = ok.reduce((a, e) => add(a, e), Z());
-  $('#afOut').innerHTML = items.map(i => `<div class="ex"><div class="ex-main"><div class="ex-name">${esc(i.name)} ${i.g ? `<span class="muted small">${r0(i.g)} г</span>` : ''}</div>
-      <div class="ex-sub">${i.unknown ? 'не нашёл в базе - добавь через «Продукт» или ИИ' : mtxt(i)}</div></div></div>`).join('') +
-    (ok.length ? `<div class="cue">Итого: ${mtxt(sum)}</div><button class="btn acc block" id="afSave">Записать ${ok.length} поз.</button>` : '');
-  const s = $('#afSave'); if (s) s.onclick = () => { pushLog(ok.map(i => ({name: i.name, g: i.g, kcal: i.kcal, p: i.p, f: i.f, c: i.c, ai: !!ai})), meal); G().closeSheet(); rerender(); G().toast('Записано'); };
+function previewItems(items, meal, ai, ctx){
+  // каждую позицию можно поправить руками; для ответа ИИ можно написать исправление словами
+  items = items.map(i => Object.assign({}, i, {base: i.g ? {g: i.g, kcal: i.kcal, p: i.p, f: i.f, c: i.c} : null}));
+  const st = 'padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-size:15px';
+  const draw = () => {
+    const ok = items.filter(i => !i.unknown && !i.off);
+    const sum = ok.reduce((a, e) => add(a, e), Z());
+    $('#afOut').innerHTML = items.map((i, k) => i.off ? '' : `<div class="card" style="margin-bottom:6px;padding:10px">
+        <div class="row" style="gap:6px;align-items:center"><input data-pn="${k}" value="${esc(i.name)}" style="flex:1;min-width:0;${st}">
+        <input data-pg="${k}" inputmode="decimal" value="${i.g ? r0(i.g) : ''}" placeholder="г" style="width:70px;flex:none;${st}"><span class="muted small">г</span>
+        <button class="icon-btn" data-px="${k}" aria-label="Убрать">✕</button></div>
+        <div class="ex-sub" style="margin-top:4px">${i.unknown ? 'не нашёл в базе - добавь через «Продукт» или ИИ' : mtxt(i)}</div></div>`).join('') +
+      (ok.length ? `<div class="cue">Итого: ${mtxt(sum)}</div>` : '') +
+      (ai && ctx ? `<details style="margin:8px 0" ${ctx.open ? 'open' : ''}><summary>✏️ Поправить словами</summary>
+        <div class="field"><label>Например: это не кус-кус, а булгур, и мяса не 100 г, а 200</label><textarea id="afFix" style="height:70px"></textarea></div>
+        <button class="btn block" id="afFixGo">Пересчитать через ИИ</button></details>` : '') +
+      (ok.length ? `<button class="btn acc block" id="afSave">Записать ${ok.length} поз.</button>` : '');
+    document.querySelectorAll('#afOut [data-pg]').forEach(el => el.onchange = () => { const i = items[+el.dataset.pg]; const g = parseFloat(String(el.value).replace(',', '.')) || 0;
+      if (i.base && g > 0){ const k = g / i.base.g; Object.assign(i, {g, kcal: i.base.kcal*k, p: i.base.p*k, f: i.base.f*k, c: i.base.c*k}); }
+      else if (!i.base && g > 0 && !i.unknown){ const f = FOODS.find(x => x.n === i.name); if (f) Object.assign(i, {g, ...scale(f, g/100)}); else i.g = g; }
+      draw(); });
+    document.querySelectorAll('#afOut [data-pn]').forEach(el => el.onchange = () => { const i = items[+el.dataset.pn]; i.name = el.value.trim() || i.name;
+      if (i.unknown){ const f = matchFood(i.name.toLowerCase()); if (f){ const g = i.g || 100; Object.assign(i, {name: f.n, g, unknown: false, ...scale(f, g/100)}); i.base = {g, kcal: i.kcal, p: i.p, f: i.f, c: i.c}; } }
+      draw(); });
+    document.querySelectorAll('#afOut [data-px]').forEach(el => el.onclick = () => { items[+el.dataset.px].off = true; draw(); });
+    const fx = $('#afFixGo'); if (fx) fx.onclick = async () => { const t = $('#afFix').value.trim(); if (!t) return;
+      const cur = items.filter(i => !i.off).map(i => ({name: i.name, grams: r0(i.g || 0), kcal: r0(i.kcal), protein: r0(i.p), fat: r0(i.f), carbs: r0(i.c)}));
+      fx.disabled = true; fx.textContent = 'ИИ пересчитывает…';
+      try { const r = await AI.mealFix(ctx.content, cur, t);
+        previewItems(r.items.map(x => ({name:x.name, g:x.grams, kcal:x.kcal, p:x.protein, f:x.fat, c:x.carbs})), meal, true, {content: ctx.content, open: false});
+        if (r.note) $('#afOut').insertAdjacentHTML('beforeend', `<p class="note">${esc(r.note)}</p>`);
+        G().toast('Пересчитано');
+      } catch(e){ fx.disabled = false; fx.textContent = 'Пересчитать через ИИ'; G().toast(aiErrText(e)); } };
+    const sv = $('#afSave'); if (sv) sv.onclick = () => { const m = $('#afMeal') ? $('#afMeal').value : meal;
+      pushLog(ok.map(i => ({name: i.name, g: i.g, kcal: i.kcal, p: i.p, f: i.f, c: i.c, ai: !!ai})), m); G().closeSheet(); rerender(); G().toast('Записано'); };
+  };
+  draw();
 }
 function afText(){
   $('#afBody').innerHTML = `<div class="field"><label>Что съел (с граммами, если знаешь)</label><textarea id="afT" style="height:110px" placeholder="200 г риса, 150 г курицы, 2 яйца, банан"></textarea></div>
@@ -253,7 +384,7 @@ function afText(){
   $('#afLocal').onclick = () => { const t = $('#afT').value.trim(); if (!t) return; previewItems(parseLocal(t, true), afMeal(), false); };
   $('#afAI').onclick = async () => { const t = $('#afT').value.trim(); if (!t) return; const meal = afMeal();
     $('#afOut').innerHTML = '<div class="empty">ИИ считает…</div>';
-    try { const r = await AI.meal([{type:'text', text: 'Съел: ' + t}]); previewItems(r.items.map(x => ({name:x.name, g:x.grams, kcal:x.kcal, p:x.protein, f:x.fat, c:x.carbs})), meal, true); if (r.note) $('#afOut').insertAdjacentHTML('beforeend', `<p class="note">${esc(r.note)}</p>`); }
+    try { const content = [{type:'text', text: 'Съел: ' + t}]; const r = await AI.meal(content); previewItems(r.items.map(x => ({name:x.name, g:x.grams, kcal:x.kcal, p:x.protein, f:x.fat, c:x.carbs})), meal, true, {content}); if (r.note) $('#afOut').insertAdjacentHTML('beforeend', `<p class="note">${esc(r.note)}</p>`); }
     catch(e){ $('#afOut').innerHTML = aiErr(e); } };
 }
 function afPhoto(){
@@ -264,8 +395,9 @@ function afPhoto(){
   $('#afF').onchange = async e => { const file = e.target.files[0]; if (!file) return; const meal = afMeal();
     $('#afOut').innerHTML = '<div class="empty">ИИ смотрит на фото…</div>';
     try { const b64 = await shrink(file); const hint = $('#afHint').value.trim();
-      const r = await AI.meal([{type:'image', source:{type:'base64', media_type:'image/jpeg', data:b64}}, {type:'text', text:'Что на фото и сколько это по КБЖУ?' + (hint ? ' Подсказка: ' + hint : '')}]);
-      previewItems(r.items.map(x => ({name:x.name, g:x.grams, kcal:x.kcal, p:x.protein, f:x.fat, c:x.carbs})), meal, true);
+      const content = [{type:'image', source:{type:'base64', media_type:'image/jpeg', data:b64}}, {type:'text', text:'Что на фото и сколько это по КБЖУ?' + (hint ? ' Подсказка: ' + hint : '')}];
+      const r = await AI.meal(content);
+      previewItems(r.items.map(x => ({name:x.name, g:x.grams, kcal:x.kcal, p:x.protein, f:x.fat, c:x.carbs})), meal, true, {content, open: true});
       if (r.note) $('#afOut').insertAdjacentHTML('beforeend', `<p class="note">${esc(r.note)}</p>`);
     } catch(err){ $('#afOut').innerHTML = aiErr(err); } };
 }
@@ -473,12 +605,14 @@ function vPlan(){
   const cl = cookedLeft();
   const cookedTxt = cl.size ? [...cl].map(([id, l]) => esc((recipeById(id)||{n:'?'}).n) + ' ' + fmtP(l) + ' порц.').join(', ') : 'пока ничего';
   const panTxt = n.pantry.length ? n.pantry.map(x => esc(FOOD[x.food].n.replace(/ \((сух|сыр)\w*\)/, '').toLowerCase())).join(', ') : 'пока ничего';
-  h += `<div class="card"><div class="field"><label>Цель</label><select id="plGoal">${Object.entries(GOALS).map(([k,v]) => `<option value="${k}" ${k===n.profile.goal?'selected':''}>${v.n}</option>`).join('')}</select></div>
+  h += `<div class="card"><div class="field"><label>Режим питания</label><select id="plGoal">${Object.entries(GOALS).map(([k,v]) => `<option value="${k}" ${k===n.profile.goal?'selected':''}>${v.n}</option>`).join('')}</select></div>
     <div class="field"><label>Приёмов пищи</label><div class="seg" id="plMeals">${[3,4,5].map(k => `<button data-v="${k}" class="${k===n.planOpts.meals?'on':''}">${k}</button>`).join('')}</div></div>
     <div class="field"><label>Из чего собирать</label><select id="plMode">${[['any','Любые блюда'],['pantry','Только из моих продуктов'],['cooked','Только из готовых блюд'],['mix','Всё, что есть дома (готовое + продукты)']].map(([k,v]) => `<option value="${k}" ${k===mode?'selected':''}>${v}</option>`).join('')}</select></div>
     ${mode === 'cooked' || mode === 'mix' ? `<p class="note" style="margin:0 0 4px">Готовые блюда: ${cookedTxt}.</p>` : ''}
     ${usesPantry(mode) ? `<p class="note" style="margin:0 0 8px">Продукты: ${panTxt}. Беру только блюда, для которых всё это есть (кроме соли, специй и масла), творог, овощи, фрукты и т.п. можно есть как есть.</p>` : ''}
-    ${t ? `<p class="note" style="margin:4px 0 10px">Норма на день: ${t.kcal} ккал, белок ${t.p} г, жиры ${t.f} г, углеводы ${t.c} г.</p>` : ''}
+    ${t ? `<div class="field"><label>Калории в день</label>${kcalStepper(t)}</div>
+      <p class="note" style="margin:0 0 6px">На приём: ${slotsFor(n.planOpts.meals).map(sl => `${MEAL[sl].toLowerCase()} ~${Math.round(t.kcal * shareFor(n.planOpts.meals, sl) / 10) * 10}`).join(', ')} ккал. Белок ${t.p} г за день.</p>
+      ${mealsFor(t.kcal) !== n.planOpts.meals ? `<p class="note" style="margin:0 0 10px">При ${t.kcal} ккал удобнее ${mealsFor(t.kcal)} ${mealsFor(t.kcal) === 5 ? 'приёмов' : 'приёма'} пищи. <button class="btn sm" id="plMealsFix">Сделать ${mealsFor(t.kcal)}</button></p>` : ''}` : ''}
     <button class="btn acc block" id="plGo">⚡ Составить план на день</button></div><div id="plOut"></div>`;
   NV().innerHTML = h;
   const np = $('#npOpen'); if (np) np.onclick = openProfile;
@@ -486,6 +620,8 @@ function vPlan(){
   document.querySelectorAll('#plMeals button').forEach(b => b.onclick = () => { n.planOpts.meals = +b.dataset.v; save(); vPlan(); });
   $('#plMode').onchange = e => { n.planOpts.mode = e.target.value; n.plan = null; save(); vPlan(); if (usesPantry(e.target.value) && !n.pantry.length) G().toast('Сначала добавь продукты во вкладке «Продукты»'); };
   $('#plGo').onclick = () => { generatePlan(); drawPlan(); };
+  bindStepper(NV(), vPlan);
+  const mf = $('#plMealsFix'); if (mf) mf.onclick = () => { n.planOpts.meals = mealsFor(t.kcal); n.plan = null; save(); vPlan(); };
   drawPlan();
 }
 function partHtml(r, k, first){
@@ -519,7 +655,7 @@ function drawPlan(){
       if (bt) bt.left = Math.max(0, bt.left - k);
       else if (r.raw){ let g = r.pg * k; for (const x of eqOf(r.food)){ const p = n.pantry.find(y => y.food === x); if (!p) continue; const tk = Math.min(p.g, g); p.g -= tk; g -= tk; if (g <= 0) break; } }
     }
-    pushLog(logs, it.slot);
+    pushLog(logs);
     n.batches = n.batches.filter(x => x.left > 0); n.pantry = n.pantry.filter(x => x.g > 0.5); save();
     G().toast('Записано в дневник'); });
 }
@@ -789,7 +925,9 @@ function openProfile(){
       <div class="field" style="flex:1"><label>К дате</label><input id="prGD" type="date" value="${esc(p.goalDate)}"></div></div>
     <div class="field"><label>Активность</label><select id="prAct">${ACT.map(([v,t]) => `<option value="${v}" ${+p.act===v?'selected':''}>${t}</option>`).join('')}</select></div>
     <div class="field"><label>Режим питания</label><select id="prGoal">${Object.entries(GOALS).map(([k,v]) => `<option value="${k}" ${k===p.goal?'selected':''}>${v.n}</option>`).join('')}</select></div>
-    ${t ? `<div class="cue">Норма: <b>${t.kcal} ккал</b>, белок ${t.p} г, жиры ${t.f} г, углеводы ${t.c} г. Поддержание веса - около ${t.maint} ккал.</div>` : ''}
+    ${t ? `<div class="cue">${goalText(t) || `Норма по режиму: <b>${t.rec} ккал</b>. Поддержание - около ${t.maint} ккал. Укажи цель в кг, чтобы посчитать под неё.`}</div>
+      <div class="h2" style="margin-top:10px">Моя норма</div>${kcalStepper(t)}
+      <p class="note">Белок ${t.p} г, жиры ${t.f} г, углеводы ${t.c} г. План на день подстраивается под эту норму.</p>` : '<p class="note">Заполни возраст, рост и вес, и я посчитаю норму.</p>'}
     <button class="btn acc block" id="prSave">Сохранить</button>
     <div class="h2">ИИ-помощник</div>
     <p class="note">ИИ считает еду по фото и тексту, придумывает рецепты и отвечает в чате. Нужен API-ключ. Ключ хранится только в этом браузере на телефоне, запросы идут напрямую в сервис.</p>
@@ -806,8 +944,13 @@ function openProfile(){
       <p class="note">Opus 5.6 точнее всех, но Anthropic хранит запросы к нему 30 дней. Haiku 5.5 - самый дешёвый.</p>`}
     <div class="row" style="margin-top:8px"><button class="btn block" id="aiSave">Сохранить ключ</button><button class="btn block" id="aiTest">Проверить</button></div>
     ${(n.ai.provider === 'anthropic' ? n.ai.key : n.ai.gkey) ? '<button class="btn danger block" id="aiDel" style="margin-top:8px">Удалить ключ</button>' : ''}`);
-  $('#prSave').onclick = () => { Object.assign(p, {sex: $('#prSex').value, age: $('#prAge').value.trim(), height: $('#prH').value.trim(), weight: $('#prW').value.trim(), goalWeight: $('#prGW').value.trim(), goalDate: $('#prGD').value, act: +$('#prAct').value, goal: $('#prGoal').value});
-    save(); G().closeSheet(); rerender(); G().toast('Профиль сохранён'); };
+  const readForm = () => Object.assign(p, {sex: $('#prSex').value, age: $('#prAge').value.trim(), height: $('#prH').value.trim(), weight: $('#prW').value.trim(), goalWeight: $('#prGW').value.trim(), goalDate: $('#prGD').value, act: +$('#prAct').value, goal: $('#prGoal').value});
+  $('#prSave').onclick = () => { readForm(); save(); G().closeSheet(); rerender(); G().toast('Профиль сохранён'); };
+  // пересчёт сразу при изменении полей
+  ['#prSex','#prAge','#prH','#prW','#prGW','#prGD','#prAct','#prGoal'].forEach(id => { const el = $(id); if (el) el.onchange = () => { readForm();
+    if (['#prW','#prGW','#prGD'].includes(id) && p.kcalCustom){ delete p.kcalCustom; G().toast('Цель изменилась, норма пересчитана'); }
+    save(); openProfile(); }; });
+  bindStepper(document, () => { readForm(); save(); openProfile(); });
   const isG = n.ai.provider !== 'anthropic';
   const keepKey = () => { const k = $('#aiKey').value.trim(); if (k){ if (isG) n.ai.gkey = k; else n.ai.key = k; } if (isG) n.ai.gmodel = $('#aiModel').value; else n.ai.model = $('#aiModel').value; save(); return k; };
   document.querySelectorAll('#aiProv button').forEach(b => b.onclick = () => { n.ai.provider = b.dataset.v; save(); openProfile(); });
@@ -828,7 +971,7 @@ function openProfile(){
 /* ---------- AI ---------- */
 function loadSDK(){
   if (window.Anthropic) return Promise.resolve();
-  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'anthropic-sdk.js?v=10'; s.onload = res; s.onerror = () => rej(new Error('Не удалось загрузить модуль ИИ, проверь интернет')); document.head.appendChild(s); });
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'anthropic-sdk.js?v=12'; s.onload = res; s.onerror = () => rej(new Error('Не удалось загрузить модуль ИИ, проверь интернет')); document.head.appendChild(s); });
 }
 function aiErrText(e){
   if (e && e.code === 'nokey') return 'Добавь API-ключ в ⚙︎ Профиль';
@@ -935,6 +1078,14 @@ const AI = {
       note:{type:'string'}}};
     return this.ask({system: 'Ты нутрициолог. По описанию или фото еды определи каждый продукт или блюдо, оцени вес в граммах и посчитай калории, белки, жиры и углеводы для этого веса по стандартным таблицам. Названия пиши по-русски. Если вес не указан, бери обычную порцию. В note коротко (до 20 слов) напиши, что было неточно, или пустую строку.',
       messages: [{role:'user', content}], schema, max: 3000, effort: 'low'});
+  },
+  mealFix(content, current, fix){
+    const schema = {type:'object', additionalProperties:false, required:['items','note'], properties:{
+      items:{type:'array', items:{type:'object', additionalProperties:false, required:['name','grams','kcal','protein','fat','carbs'], properties:{
+        name:{type:'string'}, grams:{type:'number'}, kcal:{type:'number'}, protein:{type:'number'}, fat:{type:'number'}, carbs:{type:'number'}}}},
+      note:{type:'string'}}};
+    return this.ask({system: 'Ты нутрициолог. Пользователь поправляет твою оценку еды. Примени его исправления (другой продукт, другой вес, убрать или добавить позицию), остальное оставь как было, и пересчитай калории, белки, жиры и углеводы по стандартным таблицам. Верни полный исправленный список. Названия по-русски. В note коротко (до 15 слов), что изменил.',
+      messages: [{role:'user', content}, {role:'assistant', content: JSON.stringify({items: current})}, {role:'user', content: 'Исправь: ' + fix}], schema, max: 3000, effort: 'low'});
   },
   pantry(content){
     const ids = FOODS.filter(f => f.cat !== 'ready').map(f => f.id);
