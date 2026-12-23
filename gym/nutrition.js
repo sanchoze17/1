@@ -7,7 +7,10 @@ const FOODS = window.FOODS_RAW.map(r => ({id:r[0], n:r[1], kcal:r[2], p:r[3], f:
 const FOOD = Object.fromEntries(FOODS.map(f => [f.id, f]));
 const BASIC = new Set(window.BASIC_PANTRY);
 const RECIPES = window.RECIPES_RAW.map(r => ({id:r[0], n:r[1], type:r[2], serv:r[3], ing:r[4], steps:r[5], min:r[6], main:r[7]}));
-RECIPES.forEach(r => { const t = macrosOf(r.ing); r.total = t; r.ps = scale(t, 1/r.serv); r.grams = r.ing.reduce((a,[,g]) => a+g, 0); });
+// примерный вес готового блюда: крупы и бобовые набирают воду, мясо и рыба ужариваются
+const DRY = new Set(['rice','buckwheat','pasta','bulgur','millet','barley','lentils','chickpeas']);
+const yieldOf = id => { const f = FOOD[id]; if (!f) return 1; if (DRY.has(id)) return 2.6; if (f.cat === 'meat' || f.cat === 'fish') return 0.75; if (f.cat === 'veg') return 0.9; return 1; };
+RECIPES.forEach(r => { const t = macrosOf(r.ing); r.total = t; r.ps = scale(t, 1/r.serv); r.grams = r.ing.reduce((a,[id,g]) => a + g * yieldOf(id), 0); });
 const TYPE = {breakfast:'Завтрак', main:'Основное', snack:'Перекус', side:'Гарнир'};
 const MEAL = {breakfast:'Завтрак', lunch:'Обед', dinner:'Ужин', snack:'Перекус'};
 const GOALS = {
@@ -272,28 +275,49 @@ function shrink(file){
 /* ---------- PLAN ---------- */
 function slotsFor(meals){ return meals === 3 ? ['breakfast','lunch','dinner'] : meals === 4 ? ['breakfast','lunch','snack','dinner'] : ['breakfast','snack','lunch','snack','dinner']; }
 function shareFor(meals, slot){ const base = {breakfast:.25, lunch:.3, dinner:.3}; if (slot !== 'snack') return meals === 3 ? {breakfast:.3, lunch:.35, dinner:.35}[slot] : base[slot]; return meals === 4 ? .15 : .075; }
-function candidatesFor(slot, mode, used){
+function cookedLeft(){ const m = new Map(); for (const b of N().batches) if (b.left > 0) m.set(b.recipe, (m.get(b.recipe) || 0) + b.left); return m; }
+function candidatesFor(slot, mode, used, left){
   const type = slot === 'breakfast' ? ['breakfast'] : slot === 'snack' ? ['snack','breakfast'] : ['main'];
+  left = left || cookedLeft();
+  if (mode === 'cooked' || mode === 'mix'){
+    const cooked = allRecipes().filter(r => (left.get(r.id) || 0) > 0 && r.type !== 'side');
+    let c = cooked.filter(r => type.includes(r.type) && !used.has(r.id));
+    if (!c.length) c = cooked.filter(r => !used.has(r.id));       // любое готовое блюдо, если по типу нет
+    if (!c.length && mode === 'cooked') c = cooked;                 // повторяем блюдо, если порции остались
+    if (mode === 'mix'){
+      const fromPantry = allRecipes().filter(r => type.includes(r.type) && !used.has(r.id) && !(left.get(r.id) > 0) && r.ing && coverage(r).k >= 0.6);
+      c = c.length ? c : fromPantry;
+      if (!c.length) c = allRecipes().filter(r => type.includes(r.type) && !used.has(r.id));
+    }
+    return c;
+  }
   let c = allRecipes().filter(r => type.includes(r.type) && !used.has(r.id));
-  const cookedIds = new Set(N().batches.filter(b => b.left > 0).map(b => b.recipe));
-  if (mode === 'pantry'){ const sc = c.filter(r => cookedIds.has(r.id) || coverage(r).k >= 0.6); if (sc.length) c = sc; }
-  if (mode === 'cooked' && slot !== 'breakfast'){ const cc = c.filter(r => cookedIds.has(r.id)); if (cc.length) c = cc; }
+  if (mode === 'pantry'){ const sc = c.filter(r => (left.get(r.id) || 0) > 0 || coverage(r).k >= 0.6); if (sc.length) c = sc; }
   return c;
 }
 function portionFor(r, kcal){ const k = kcal / Math.max(r.ps.kcal, 1); return Math.min(r.type === 'breakfast' ? 2 : 2.5, Math.max(0.5, Math.round(k*4)/4)); }
 const SIDES = ['r_rice_side','r_buckwheat_side','r_mash','r_potato_wedges'];
-function makeItem(slot, r, t, meals){
+function makeItem(slot, r, t, meals, mode, left){
+  mode = mode || N().planOpts.mode; left = left || cookedLeft();
   const target = t ? t.kcal * shareFor(meals, slot) : r.ps.kcal;
+  const cap = k => (mode === 'cooked' || mode === 'mix') && left.has(r.id) ? Math.max(0.25, Math.min(k, Math.floor(left.get(r.id) * 4) / 4)) : k;
   const carbShare = r.ps.c * 4 / Math.max(1, r.ps.kcal);
   if ((slot === 'lunch' || slot === 'dinner') && r.type === 'main' && carbShare < 0.3 && t){
     // мясо/рыба без гарнира: добавляем крупу или картофель, 60% калорий блюду, 40% гарниру
     const pan = new Set(N().pantry.map(x => x.food));
     const opts = SIDES.map(recipeById).filter(Boolean);
-    const pref = opts.filter(x => x.main.some(m => pan.has(m)));
-    const side = (pref.length ? pref : opts)[Math.floor(Math.random() * (pref.length || opts.length))];
-    return {slot, recipe: r.id, k: portionFor(r, target * 0.6), side: side.id, sk: portionFor(side, target * 0.4)};
+    const cookedSides = allRecipes().filter(x => x.type === 'side' && (left.get(x.id) || 0) > 0);
+    let pool;
+    if (mode === 'cooked') pool = cookedSides;
+    else if (mode === 'mix' || mode === 'pantry') pool = cookedSides.length ? cookedSides : opts.filter(x => x.main.some(m => pan.has(m)));
+    else { const pref = opts.filter(x => x.main.some(m => pan.has(m))); pool = pref.length ? pref : opts; }
+    if (pool.length){
+      const side = pool[Math.floor(Math.random() * pool.length)];
+      let sk = portionFor(side, target * 0.4); if (left.has(side.id)) sk = Math.max(0.25, Math.min(sk, Math.floor(left.get(side.id) * 4) / 4));
+      return {slot, recipe: r.id, k: cap(portionFor(r, target * 0.6)), side: side.id, sk};
+    }
   }
-  return {slot, recipe: r.id, k: portionFor(r, target)};
+  return {slot, recipe: r.id, k: cap(portionFor(r, target))};
 }
 function itemMacros(it){ const r = recipeById(it.recipe); let m = r ? scale(r.ps, it.k) : Z(); if (it.side){ const sd = recipeById(it.side); if (sd) m = add(m, scale(sd.ps, it.sk)); } return m; }
 function fitScore(it, t, meals){
@@ -301,30 +325,39 @@ function fitScore(it, t, meals){
   const sh = shareFor(meals, it.slot); const m = itemMacros(it);
   return Math.abs(m.kcal - t.kcal*sh)/(t.kcal*sh) + Math.abs(m.p - t.p*sh)/(t.p*sh) + 1.3*Math.abs(m.f - t.f*sh)/(t.f*sh) + Math.abs(m.c - t.c*sh)/(t.c*sh);
 }
-function pickBest(slot, mode, used, t, meals){
-  const c = candidatesFor(slot, mode, used); if (!c.length) return null;
-  const scored = c.map(r => { const it = makeItem(slot, r, t, meals); return [it, fitScore(it, t, meals)]; }).sort((a,b) => a[1]-b[1]);
-  const top = scored.slice(0, Math.min(4, scored.length));
+function pickBest(slot, mode, used, t, meals, left){
+  const c = candidatesFor(slot, mode, used, left); if (!c.length) return null;
+  const scored = c.map(r => { const it = makeItem(slot, r, t, meals, mode, left); return [it, fitScore(it, t, meals)]; }).sort((a,b) => a[1]-b[1]);
+  const top = scored.slice(0, Math.min(mode === 'cooked' ? 2 : 4, scored.length));
   return top[Math.floor(Math.random()*top.length)][0];
 }
 function generatePlan(){
-  const n = N(); const t = targets(); const meals = n.planOpts.meals; const used = new Set();
-  const items = slotsFor(meals).map(slot => { const it = pickBest(slot, n.planOpts.mode, used, t, meals) || makeItem(slot, allRecipes()[0], t, meals); used.add(it.recipe); return it; });
-  n.plan = {date: today(), goal: n.profile.goal, items}; save();
+  const n = N(); const t = targets(); const meals = n.planOpts.meals; const mode = n.planOpts.mode; const used = new Set(); const left = cookedLeft();
+  const items = [];
+  for (const slot of slotsFor(meals)){
+    let it = pickBest(slot, mode, used, t, meals, left);
+    if (!it){ if (mode === 'cooked') continue; it = makeItem(slot, allRecipes()[0], t, meals, mode, left); }
+    used.add(it.recipe);
+    if (left.has(it.recipe)) left.set(it.recipe, Math.max(0, left.get(it.recipe) - it.k));
+    if (it.side && left.has(it.side)) left.set(it.side, Math.max(0, left.get(it.side) - it.sk));
+    items.push(it);
+  }
+  n.plan = {date: today(), goal: n.profile.goal, mode, items, short: mode === 'cooked' && items.length < slotsFor(meals).length}; save();
 }
 function vPlan(){
   const n = N(); const t = targets();
   let h = t ? '' : needProfileCard();
   h += `<div class="card"><div class="field"><label>Цель</label><select id="plGoal">${Object.entries(GOALS).map(([k,v]) => `<option value="${k}" ${k===n.profile.goal?'selected':''}>${v.n}</option>`).join('')}</select></div>
     <div class="field"><label>Приёмов пищи</label><div class="seg" id="plMeals">${[3,4,5].map(k => `<button data-v="${k}" class="${k===n.planOpts.meals?'on':''}">${k}</button>`).join('')}</div></div>
-    <div class="field"><label>Из чего собирать</label><div class="seg" id="plMode">${[['any','Любые блюда'],['pantry','Из моих продуктов'],['cooked','Из приготовленного']].map(([k,v]) => `<button data-v="${k}" class="${k===n.planOpts.mode?'on':''}">${v}</button>`).join('')}</div></div>
+    <div class="field"><label>Из чего собирать</label><select id="plMode">${[['any','Любые блюда'],['pantry','Из моих продуктов (сырых)'],['cooked','Только из готовых блюд'],['mix','Готовые блюда + мои продукты']].map(([k,v]) => `<option value="${k}" ${k===n.planOpts.mode?'selected':''}>${v}</option>`).join('')}</select></div>
+    ${(n.planOpts.mode === 'cooked' || n.planOpts.mode === 'mix') ? `<p class="note" style="margin:0 0 8px">Готово дома: ${cookedLeft().size ? [...cookedLeft()].map(([id, l]) => esc((recipeById(id)||{n:'?'}).n) + ' ' + fmtP(l) + ' порц.').join(', ') : 'пока ничего. Добавь во вкладке «Продукты» → «Добавить готовое блюдо».'}</p>` : ''}
     ${t ? `<p class="note" style="margin:4px 0 10px">Норма на день: ${t.kcal} ккал, белок ${t.p} г, жиры ${t.f} г, углеводы ${t.c} г.</p>` : ''}
     <button class="btn acc block" id="plGo">⚡ Составить план на день</button></div><div id="plOut"></div>`;
   NV().innerHTML = h;
   const np = $('#npOpen'); if (np) np.onclick = openProfile;
   $('#plGoal').onchange = e => { n.profile.goal = e.target.value; save(); vPlan(); };
   document.querySelectorAll('#plMeals button').forEach(b => b.onclick = () => { n.planOpts.meals = +b.dataset.v; save(); vPlan(); });
-  document.querySelectorAll('#plMode button').forEach(b => b.onclick = () => { n.planOpts.mode = b.dataset.v; save(); vPlan(); if (b.dataset.v === 'pantry' && !n.pantry.length) G().toast('Сначала добавь продукты во вкладке «Продукты»'); });
+  $('#plMode').onchange = e => { n.planOpts.mode = e.target.value; n.plan = null; save(); vPlan(); if (e.target.value === 'pantry' && !n.pantry.length) G().toast('Сначала добавь продукты во вкладке «Продукты»'); };
   $('#plGo').onclick = () => { generatePlan(); drawPlan(); };
   drawPlan();
 }
@@ -339,7 +372,9 @@ function drawPlan(){
       ${sd ? `<div class="ex-name" style="margin:6px 0 2px" data-open="${sd.id}">+ ${esc(sd.n)}</div><div class="ex-sub">${fmtP(it.sk)} порц. · ~${r0(sd.grams / sd.serv * it.sk)} г</div>` : ''}
       <div class="row wrap" style="margin-top:8px"><button class="btn sm" data-open="${r.id}">Рецепт</button><button class="btn sm" data-swap="${i}">⇄ Заменить</button><button class="btn sm acc" data-ate="${i}">✓ Съел</button></div></div>`; });
   h += `<div class="card">${bar('Калории', sum.kcal, t && t.kcal)}${bar('Белки, г', sum.p, t && t.p)}${bar('Жиры, г', sum.f, t && t.f)}${bar('Углеводы, г', sum.c, t && t.c)}</div>
-    <p class="note">Меняй любое блюдо по отдельности, остальное останется. Порции подобраны под твою норму.</p>
+    ${P.short ? `<p class="note">Готовых блюд хватило не на все приёмы пищи. Добавь ещё готовое во вкладке «Продукты» или выбери «Готовые блюда + мои продукты».</p>` : ''}
+    ${!P.items.length ? `<p class="note">Нет готовых блюд. Добавь их во вкладке «Продукты» → «Добавить готовое блюдо».</p>` : ''}
+    <p class="note">Меняй любое блюдо по отдельности, остальное останется. Порции подобраны под твою норму${P.mode === 'cooked' || P.mode === 'mix' ? ' и не больше, чем есть готового' : ''}.</p>
     ${planShopping(P)}`;
   out.innerHTML = h;
   out.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openRecipe(b.dataset.open));
@@ -348,20 +383,23 @@ function drawPlan(){
     const logs = [{name: r.n + (it.k !== 1 ? ` (${fmtP(it.k)} порц.)` : ''), g: r.grams ? r.grams/r.serv*it.k : 0, ...scale(r.ps, it.k)}];
     if (it.side){ const sd = recipeById(it.side); logs.push({name: sd.n + ` (${fmtP(it.sk)} порц.)`, g: sd.grams/sd.serv*it.sk, ...scale(sd.ps, it.sk)}); }
     pushLog(logs, it.slot);
-    const bt = n.batches.find(x => x.recipe === r.id && x.left > 0); if (bt) { bt.left = Math.max(0, bt.left - it.k); save(); }
+    const bt = n.batches.find(x => x.recipe === r.id && x.left > 0); if (bt) { bt.left = Math.max(0, bt.left - it.k); }
+    if (it.side){ const bs = n.batches.find(x => x.recipe === it.side && x.left > 0); if (bs) bs.left = Math.max(0, bs.left - it.sk); }
+    n.batches = n.batches.filter(x => x.left > 0); save();
     G().toast('Записано в дневник'); });
 }
 function planShopping(P){
-  const need = {}; for (const it of P.items){ for (const [rid, k] of [[it.recipe, it.k], [it.side, it.sk]]){ const r = rid && recipeById(rid); if (!r || !r.ing) continue; for (const [id, g] of r.ing) need[id] = (need[id]||0) + g / r.serv * k; } }
+  const done = cookedLeft();
+  const need = {}; for (const it of P.items){ for (const [rid, k] of [[it.recipe, it.k], [it.side, it.sk]]){ const r = rid && recipeById(rid); if (!r || !r.ing || done.has(rid)) continue; for (const [id, g] of r.ing) need[id] = (need[id]||0) + g / r.serv * k; } }
   const pan = new Map(N().pantry.map(x => [x.food, x.g]));
   const miss = Object.entries(need).filter(([id, g]) => !BASIC.has(id) && (pan.get(id) || 0) < g);
-  if (!miss.length) return '<p class="note">Все продукты для плана есть в твоём списке.</p>';
+  if (!miss.length) return Object.keys(need).length ? '<p class="note">Все продукты для плана есть в твоём списке.</p>' : '';
   return `<details><summary>Чего не хватает (${miss.length})</summary><ol>${miss.map(([id, g]) => `<li>${esc(FOOD[id].n)} - ${r0(g - (pan.get(id)||0))} г</li>`).join('')}</ol></details>`;
 }
 function swapDish(i){
   const n = N(); const P = n.plan; const it = P.items[i]; const t = targets();
   const used = new Set(P.items.map(x => x.recipe));
-  const cand = candidatesFor(it.slot, n.planOpts.mode, used).concat(candidatesFor(it.slot, 'any', used)).filter((r, k, a) => a.findIndex(x => x.id === r.id) === k)
+  const cand = candidatesFor(it.slot, n.planOpts.mode, used).concat(n.planOpts.mode === 'cooked' ? [] : candidatesFor(it.slot, 'any', used)).filter((r, k, a) => a.findIndex(x => x.id === r.id) === k)
     .map(r => [r, makeItem(it.slot, r, t, n.planOpts.meals)]).sort((a,b) => fitScore(a[1], t, n.planOpts.meals) - fitScore(b[1], t, n.planOpts.meals)).map(x => x[0]);
   G().openSheet(`<h3>Заменить: ${MEAL[it.slot].toLowerCase()}</h3><button class="btn acc block" id="swRand">🎲 Случайное блюдо</button>
     <div style="margin-top:10px">${cand.map(r => { const cov = n.pantry.length && r.ing ? coverage(r).k : null;
@@ -407,20 +445,22 @@ function cooked(r, serv){
 /* ---------- PANTRY ---------- */
 function vPantry(){
   const n = N();
-  let h = `<p class="note" style="margin:0 2px 8px">Запиши, что есть дома из сырых продуктов. По ним я подберу рецепты и соберу план.</p>
-    <button class="btn acc block" id="pAdd">＋ Добавить продукт</button>`;
+  let h = `<p class="note" style="margin:0 2px 8px">Запиши, что есть дома: сырые продукты и уже готовые блюда. По ним я подберу рецепты и соберу план.</p>
+    <div class="row"><button class="btn acc block" id="pAdd">＋ Сырой продукт</button><button class="btn acc block" id="pCooked">＋ Готовое блюдо</button></div>`;
   if (n.pantry.length){
     h += `<div class="list-sep">Есть дома</div>` + n.pantry.map((x, i) => `<div class="ex"><div class="ex-main"><div class="ex-name">${esc(FOOD[x.food].n)}</div><div class="ex-sub">${r0(x.g)} г</div></div>
       <button class="icon-btn" data-pe="${i}" aria-label="Изменить">✎</button><button class="icon-btn" data-pd="${i}" aria-label="Удалить">✕</button></div>`).join('');
     h += `<div class="row" style="margin-top:10px"><button class="btn block" id="pWhat">🍳 Что приготовить</button><button class="btn block" id="pAI">✨ Рецепты от ИИ</button></div>`;
-  } else h += `<div class="empty">Пока пусто. Например: куриное филе 500 г, рис 1000 г, яйца 10 шт.</div>`;
+  } else h += `<div class="empty">Пока пусто. Сырое: куриное филе 500 г, рис 1 кг. Готовое: плов 3 порции, котлеты 4 порции.</div>`;
   const b = n.batches.filter(x => x.left > 0);
   if (b.length){
-    h += `<div class="list-sep">Приготовлено</div>` + b.map(x => { const r = recipeById(x.recipe); return r ? `<div class="ex"><div class="ex-main" data-open="${r.id}"><div class="ex-name">${esc(r.n)}</div><div class="ex-sub">осталось ${fmtP(x.left)} порц. · приготовлено ${esc(x.date)}</div></div>
-      <button class="icon-btn" data-bd="${x.id}" aria-label="Убрать">✕</button></div>` : ''; }).join('');
+    h += `<div class="list-sep">Готовые блюда дома</div>` + b.map(x => { const r = recipeById(x.recipe); return r ? `<div class="ex"><div class="ex-main" data-open="${r.id}"><div class="ex-name">${esc(r.n)}</div><div class="ex-sub">${fmtP(x.left)} порц. · 1 порция ${mtxt(r.ps)}</div></div>
+      <button class="icon-btn" data-be="${x.id}" aria-label="Изменить">✎</button><button class="icon-btn" data-bd="${x.id}" aria-label="Убрать">✕</button></div>` : ''; }).join('');
   }
   NV().innerHTML = h;
   $('#pAdd').onclick = addPantry;
+  $('#pCooked').onclick = addCooked;
+  NV().querySelectorAll('[data-be]').forEach(el => el.onclick = () => editBatch(el.dataset.be));
   NV().querySelectorAll('[data-pd]').forEach(el => el.onclick = () => { n.pantry.splice(+el.dataset.pd, 1); save(); vPantry(); });
   NV().querySelectorAll('[data-pe]').forEach(el => el.onclick = () => editPantry(+el.dataset.pe));
   NV().querySelectorAll('[data-bd]').forEach(el => el.onclick = () => { n.batches = n.batches.filter(x => x.id !== el.dataset.bd); save(); vPantry(); });
@@ -449,6 +489,45 @@ function pantryGrams(f, idx){
     if (idx != null) n.pantry[idx].g = g; else { const ex = n.pantry.find(x => x.food === f.id); if (ex) ex.g += g; else n.pantry.push({food: f.id, g}); }
     n.pantry = n.pantry.filter(x => x.g > 0); save(); G().closeSheet(); if (N().sub === 'pantry') vPantry(); G().toast('Сохранено'); };
 }
+function addCooked(){
+  G().openSheet(`<h3>Готовое блюдо дома</h3><p class="note">Выбери блюдо, которое уже приготовлено, и сколько его осталось. Если твоего блюда нет в списке, добавь своё внизу.</p>
+    <input class="search" id="acQ" placeholder="Плов, котлеты, гречка…"><div id="acList"></div>
+    <details><summary>Своё блюдо</summary>
+      <div class="field"><label>Название</label><input id="cdN" placeholder="Например: рагу с курицей"></div>
+      <div class="field"><label>Вес одной порции, г</label><input id="cdG" inputmode="decimal" value="300"></div>
+      <p class="note">КБЖУ на одну порцию (если не знаешь, примерно; можно посчитать через ИИ в дневнике):</p>
+      <div class="row"><div class="field" style="flex:1"><label>Ккал</label><input id="cdK" inputmode="decimal"></div><div class="field" style="flex:1"><label>Белки</label><input id="cdP" inputmode="decimal"></div></div>
+      <div class="row"><div class="field" style="flex:1"><label>Жиры</label><input id="cdF" inputmode="decimal"></div><div class="field" style="flex:1"><label>Углеводы</label><input id="cdC" inputmode="decimal"></div></div>
+      <div class="field"><label>Это</label><select id="cdT"><option value="main">Основное блюдо</option><option value="side">Гарнир</option><option value="breakfast">Завтрак</option><option value="snack">Перекус</option></select></div>
+      <div class="field"><label>Сколько порций есть</label><input id="cdL" inputmode="decimal" value="3"></div>
+      <button class="btn acc block" id="cdAdd">Добавить</button></details>`);
+  const draw = () => { const q = $('#acQ').value.trim().toLowerCase();
+    $('#acList').innerHTML = allRecipes().filter(r => !q || r.n.toLowerCase().includes(q)).slice(0, 60).map(r => `<div class="ex" data-ac="${r.id}"><div class="ex-main"><div class="ex-name">${esc(r.n)}</div><div class="ex-sub">${TYPE[r.type] || ''}${r.grams ? ` · порция ~${r0(r.grams / r.serv)} г` : ''}</div></div><button class="icon-btn">＋</button></div>`).join('');
+    document.querySelectorAll('#acList [data-ac]').forEach(el => el.onclick = () => batchAmount(recipeById(el.dataset.ac))); };
+  $('#acQ').oninput = draw; draw();
+  $('#cdAdd').onclick = () => { const n = N(); const v = id => parseFloat(($(id).value || '0').replace(',', '.')) || 0;
+    const name = $('#cdN').value.trim(); if (!name || !v('#cdK')) { G().toast('Нужны название и калории'); return; }
+    const id = 'my_' + G().uid();
+    n.myRecipes.push({id, n: name, type: $('#cdT').value, serv: 1, ingText: [], steps: ['Уже приготовлено.'], min: 0, ps: {kcal: v('#cdK'), p: v('#cdP'), f: v('#cdF'), c: v('#cdC')}, grams: v('#cdG') || 0});
+    n.batches.push({id: G().uid(), recipe: id, left: v('#cdL') || 1, date: today()});
+    save(); G().closeSheet(); vPantry(); G().toast('Готовое блюдо добавлено'); };
+}
+function batchAmount(r, batch){
+  const per = r.grams ? r0(r.grams / r.serv) : 0;
+  G().openSheet(`<h3>${esc(r.n)}</h3><p class="note">1 порция${per ? ` ≈ ${per} г` : ''}: ${mtxt(r.ps)}</p>
+    <div class="field"><label>Сколько порций есть</label><input id="baL" inputmode="decimal" value="${batch ? fmtP(batch.left) : r.serv}"></div>
+    ${per ? `<div class="field"><label>или сколько грамм всего</label><input id="baG" inputmode="decimal" placeholder="например 900"></div>` : ''}
+    <div class="row wrap">${[1,2,3,4,6].map(k => `<button class="btn sm ghost" data-bl="${k}">${k} порц.</button>`).join('')}</div>
+    <button class="btn acc block" id="baSave" style="margin-top:10px">Сохранить</button>`);
+  document.querySelectorAll('[data-bl]').forEach(b => b.onclick = () => { $('#baL').value = b.dataset.bl; const g = $('#baG'); if (g) g.value = ''; });
+  $('#baSave').onclick = () => { const n = N(); const gEl = $('#baG'); const g = gEl ? parseFloat((gEl.value || '').replace(',', '.')) : 0;
+    let left = g && per ? g / per : parseFloat(($('#baL').value || '0').replace(',', '.'));
+    left = Math.round((left || 0) * 4) / 4;
+    if (batch){ batch.left = left; if (left <= 0) n.batches = n.batches.filter(x => x !== batch); }
+    else if (left > 0) n.batches.push({id: G().uid(), recipe: r.id, left, date: today()});
+    save(); G().closeSheet(); if (N().sub === 'pantry') vPantry(); G().toast('Сохранено'); };
+}
+function editBatch(id){ const b = N().batches.find(x => x.id === id); if (b) batchAmount(recipeById(b.recipe), b); }
 function editPantry(i){ pantryGrams(FOOD[N().pantry[i].food], i); }
 
 /* ---------- RECIPES ---------- */
@@ -576,7 +655,7 @@ function openProfile(){
 /* ---------- AI ---------- */
 function loadSDK(){
   if (window.Anthropic) return Promise.resolve();
-  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'anthropic-sdk.js?v=5'; s.onload = res; s.onerror = () => rej(new Error('Не удалось загрузить модуль ИИ, проверь интернет')); document.head.appendChild(s); });
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'anthropic-sdk.js?v=6'; s.onload = res; s.onerror = () => rej(new Error('Не удалось загрузить модуль ИИ, проверь интернет')); document.head.appendChild(s); });
 }
 function aiErrText(e){
   if (e && e.code === 'nokey') return 'Добавь API-ключ в ⚙︎ Профиль';

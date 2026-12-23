@@ -79,7 +79,7 @@ document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click
 function render(){
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   $('#topActions').innerHTML = '';
-  ({program: renderProgram, base: renderBase, gen: renderGen, more: renderMore})[tab]();
+  ({program: renderProgram, base: renderBase, gen: renderGen, nut: () => window.renderNutrition(), more: renderMore})[tab]();
 }
 
 /* ---------- PROGRAM ---------- */
@@ -263,7 +263,7 @@ function openExercise(id, ctx){
       ${it ? '' : `<button class="btn acc" id="xAdd">＋ В программу</button>`}
     </div>
     <div class="h2" id="altHead">Чем заменить${it ? '' : ''}</div>
-    <p class="note" style="margin:0 2px 8px">Нет тренажёра или занят — бери любое из этого списка, мышцы те же.${it ? ' Подходы, отдых и записанные веса сохранятся.' : ''}</p>
+    <p class="note" style="margin:0 2px 8px">Нет тренажёра или занят - бери любое из этого списка, мышцы те же.${it ? ' Подходы, отдых и записанные веса сохранятся.' : ''}</p>
     ${alt.same.length ? alt.same.map(altRow).join('') : '<div class="muted small">Точных замен нет, смотри ниже.</div>'}
     ${alt.near.length ? `<div class="list-sep">Похожее движение</div>${alt.near.slice(0,12).map(altRow).join('')}` : ''}
     ${alt.other.length ? `<details><summary>Другие на ${GROUPS[e.g].toLowerCase()} (${alt.other.length})</summary><div style="margin-top:8px">${alt.other.map(altRow).join('')}</div></details>` : ''}`;
@@ -401,7 +401,7 @@ function generate(g){
       items.push({uid: uid(), ex: e.id, name:'', mus: GROUPS[e.g], sets: sc[0], rest: sc[1], w: [], slot});
     }
     if (g.abs){ const a = pickFor(g, ['abs','*'], used); if (a) items.push({uid: uid(), ex: a.id, name:'', mus:'Пресс', sets:'3×12–15', rest:'1 мин', w:[], slot:['abs','*']}); }
-    return {id: uid(), title: `День ${di+1} — ${tpl.t}`, items};
+    return {id: uid(), title: `День ${di+1} - ${tpl.t}`, items};
   });
   return {id: uid(), name: g.name || 'Новая программа', weeks: 4, days};
 }
@@ -416,7 +416,7 @@ function drawGen(){
     if (!d.items.length) h += `<div class="muted small">Под выбранное оборудование ничего не нашлось.</div>`;
   });
   h += `<div class="row" style="margin-top:12px"><button class="btn block" id="gAgain">🔄 Всё заново</button><button class="btn acc block" id="gSave">Сохранить программу</button></div>
-    <p class="note">Сохранённая программа станет активной. Твоя программа из таблицы останется — переключиться можно в ⚙︎ на вкладке «Программа».</p>`;
+    <p class="note">Сохранённая программа станет активной. Твоя программа из таблицы останется - переключиться можно в ⚙︎ на вкладке «Программа».</p>`;
   $('#gOut').innerHTML = h;
   document.querySelectorAll('[data-reroll]').forEach(b => b.onclick = () => {
     const [di, ii] = b.dataset.reroll.split(':').map(Number); const d = P.days[di]; const it = d.items[ii];
@@ -438,9 +438,7 @@ function drawGen(){
 function renderMore(){
   $('#topTitle').textContent = 'Ещё';
   $('#view').innerHTML = `
-  <div class="card"><div class="h2" style="margin-top:0">🍗 Питание</div>
-    <p class="note">Раздел в разработке: калории и БЖУ под набор массы, дневник еды и вес по неделям. Появится в следующей версии.</p></div>
-  <div class="h2">Мои программы</div>
+  <div class="h2" style="margin-top:4px">Мои программы</div>
   <div class="card">${S.programs.map(p => `<div class="row" style="justify-content:space-between;padding:6px 0"><span>${p.id===S.active?'✅ ':''}${esc(p.name)}</span>
       ${p.id===S.active ? '<span class="muted small">активна</span>' : `<button class="btn sm" data-act="${p.id}">Сделать активной</button>`}</div>`).join('')}
     <button class="btn block" id="restore" style="margin-top:8px">Вернуть программу из таблицы</button></div>
@@ -450,7 +448,7 @@ function renderMore(){
   <div class="h2">Как поставить на экран «Домой»</div>
   <div class="card"><p class="note">Открой в Safari → кнопка «Поделиться» → «На экран „Домой“». Приложение откроется на весь экран, без адресной строки.</p></div>
   <div class="h2">О базе упражнений</div>
-  <div class="card"><p class="note">${DB.length} упражнений. Рисунки и описания — проект Everkinetic (everkinetic.com, автор Greg Priday, открытые данные на GitHub: everkinetic/data), лицензия CC BY-SA 4.0. Русские названия и подсказки по технике — перевод и сокращение для этого приложения. Где у упражнения нет своего рисунка, стоит рисунок похожего движения с пометкой.</p></div>`;
+  <div class="card"><p class="note">${DB.length} упражнений. Рисунки и описания - проект Everkinetic (everkinetic.com, автор Greg Priday, открытые данные на GitHub: everkinetic/data), лицензия CC BY-SA 4.0. Русские названия и подсказки по технике - перевод и сокращение для этого приложения. Где у упражнения нет своего рисунка, стоит рисунок похожего движения с пометкой.</p><p class="note">Калорийность продуктов - средние значения по справочникам (USDA и таблицы калорийности), для готовых блюд и оценок ИИ - примерно.</p></div>`;
   document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => { S.active = b.dataset.act; S.day = 0; save(); renderMore(); toast('Программа активна'); });
   $('#restore').onclick = () => { const p = programFromDefault(); S.programs.push(p); S.active = p.id; S.day = 0; save(); toast('Программа из таблицы добавлена'); renderMore(); };
   $('#exp').onclick = async () => {
@@ -469,6 +467,7 @@ function renderMore(){
 }
 
 /* ---------- start ---------- */
+window.GymApp = { get S(){ return S; }, save, toast, esc, uid, openSheet, closeSheet, render, setTab: t => { tab = t; render(); window.scrollTo(0,0); } };
 load(); render();
-if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(r => r.update()).catch(() => {}));
 })();
