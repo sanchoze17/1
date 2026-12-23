@@ -469,5 +469,5 @@ function renderMore(){
 /* ---------- start ---------- */
 window.GymApp = { get S(){ return S; }, save, toast, esc, uid, openSheet, closeSheet, render, setTab: t => { tab = t; render(); window.scrollTo(0,0); } };
 load(); render();
-if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(r => r.update()).catch(() => {}));
 })();

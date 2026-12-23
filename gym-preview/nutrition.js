@@ -576,7 +576,7 @@ function openProfile(){
 /* ---------- AI ---------- */
 function loadSDK(){
   if (window.Anthropic) return Promise.resolve();
-  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'anthropic-sdk.js'; s.onload = res; s.onerror = () => rej(new Error('Не удалось загрузить модуль ИИ, проверь интернет')); document.head.appendChild(s); });
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'anthropic-sdk.js?v=4'; s.onload = res; s.onerror = () => rej(new Error('Не удалось загрузить модуль ИИ, проверь интернет')); document.head.appendChild(s); });
 }
 function aiErrText(e){
   if (e && e.code === 'nokey') return 'Добавь API-ключ в ⚙︎ Профиль';
