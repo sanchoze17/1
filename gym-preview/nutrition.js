@@ -34,7 +34,7 @@ function N(){
   if (!S.nut){
     const d = new Date(); d.setMonth(d.getMonth() + 6);
     S.nut = {profile:{sex:'m', age:'', height:170, weight:56, goalWeight:75, goalDate:d.toLocaleDateString('sv'), act:1.55, goal:'mass'},
-      pantry:[], batches:[], log:{}, plan:null, planOpts:{meals:4, mode:'any'}, weights:[], myRecipes:[], chat:[], ai:{model:'claude-opus-5-6'}, sub:'today'};
+      pantry:[], batches:[], log:{}, plan:null, planOpts:{meals:4, mode:'any'}, weights:[], myRecipes:[], chat:[], ai:{provider:'gemini', gmodel:'gemini-2.5-flash', model:'claude-opus-5-6'}, sub:'today'};
   }
   return S.nut;
 }
@@ -540,18 +540,37 @@ function openProfile(){
     ${t ? `<div class="cue">Норма: <b>${t.kcal} ккал</b>, белок ${t.p} г, жиры ${t.f} г, углеводы ${t.c} г. Поддержание веса — около ${t.maint} ккал.</div>` : ''}
     <button class="btn acc block" id="prSave">Сохранить</button>
     <div class="h2">ИИ-помощник</div>
-    <p class="note">ИИ считает еду по фото и тексту, придумывает рецепты и отвечает в чате. Для этого нужен твой API-ключ Anthropic (Claude Console → API Keys). Ключ хранится только в этом браузере на телефоне, запросы идут напрямую в Anthropic, оплата — по их тарифу за каждый запрос. В консоли можно поставить лимит расходов.</p>
-    <div class="field"><label>API-ключ</label><input id="aiKey" type="password" autocomplete="off" placeholder="${n.ai.key ? 'ключ сохранён' : 'sk-ant-…'}"></div>
-    <div class="field"><label>Модель</label><select id="aiModel">${MODELS.map(([v,t]) => `<option value="${v}" ${v===n.ai.model?'selected':''}>${t}</option>`).join('')}</select></div>
-    <div class="row"><button class="btn block" id="aiSave">Сохранить ключ</button><button class="btn block" id="aiTest">Проверить</button></div>
-    ${n.ai.key ? '<button class="btn danger block" id="aiDel" style="margin-top:8px">Удалить ключ</button>' : ''}
-    <p class="note">Opus 5.6 точнее всех, но Anthropic хранит запросы к нему 30 дней. Haiku 5.5 — самый дешёвый.</p>`);
+    <p class="note">ИИ считает еду по фото и тексту, придумывает рецепты и отвечает в чате. Нужен API-ключ. Ключ хранится только в этом браузере на телефоне, запросы идут напрямую в сервис.</p>
+    <div class="seg" id="aiProv" style="margin:8px 0"><button data-v="gemini" class="${n.ai.provider !== 'anthropic' ? 'on' : ''}">Google Gemini</button><button data-v="anthropic" class="${n.ai.provider === 'anthropic' ? 'on' : ''}">Anthropic Claude</button></div>
+    ${n.ai.provider !== 'anthropic' ? `
+      <p class="note">Ключ Gemini берётся в Google AI Studio (раздел API keys). У Google есть бесплатный лимит запросов в день.</p>
+      <div class="field"><label>Ключ Gemini</label><input id="aiKey" type="password" autocomplete="off" placeholder="${n.ai.gkey ? 'ключ сохранён' : 'AIza…'}"></div>
+      <div class="field"><label>Модель</label><select id="aiModel">${(n.ai.gmodels && n.ai.gmodels.length ? n.ai.gmodels : ['gemini-2.5-flash','gemini-2.5-flash-lite','gemini-2.5-pro']).map(v => `<option value="${esc(v)}" ${v === (n.ai.gmodel || 'gemini-2.5-flash') ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>
+      <button class="btn sm ghost" id="aiList">Загрузить модели с моего ключа</button>
+      <p class="note">Для фото еды подходит любая модель Gemini, flash — быстрее и дешевле.</p>` : `
+      <p class="note">Ключ берётся в Claude Console (API Keys), оплата Anthropic за каждый запрос.</p>
+      <div class="field"><label>Ключ Anthropic</label><input id="aiKey" type="password" autocomplete="off" placeholder="${n.ai.key ? 'ключ сохранён' : 'sk-ant-…'}"></div>
+      <div class="field"><label>Модель</label><select id="aiModel">${MODELS.map(([v,t]) => `<option value="${v}" ${v===n.ai.model?'selected':''}>${t}</option>`).join('')}</select></div>
+      <p class="note">Opus 5.6 точнее всех, но Anthropic хранит запросы к нему 30 дней. Haiku 5.5 — самый дешёвый.</p>`}
+    <div class="row" style="margin-top:8px"><button class="btn block" id="aiSave">Сохранить ключ</button><button class="btn block" id="aiTest">Проверить</button></div>
+    ${(n.ai.provider === 'anthropic' ? n.ai.key : n.ai.gkey) ? '<button class="btn danger block" id="aiDel" style="margin-top:8px">Удалить ключ</button>' : ''}`);
   $('#prSave').onclick = () => { Object.assign(p, {sex: $('#prSex').value, age: $('#prAge').value.trim(), height: $('#prH').value.trim(), weight: $('#prW').value.trim(), goalWeight: $('#prGW').value.trim(), goalDate: $('#prGD').value, act: +$('#prAct').value, goal: $('#prGoal').value});
     save(); G().closeSheet(); rerender(); G().toast('Профиль сохранён'); };
-  $('#aiSave').onclick = () => { const k = $('#aiKey').value.trim(); if (k) n.ai.key = k; n.ai.model = $('#aiModel').value; save(); G().toast(k ? 'Ключ сохранён' : 'Модель сохранена'); openProfile(); };
-  $('#aiTest').onclick = async () => { const k = $('#aiKey').value.trim(); if (k) { n.ai.key = k; save(); } n.ai.model = $('#aiModel').value; save();
+  const isG = n.ai.provider !== 'anthropic';
+  const keepKey = () => { const k = $('#aiKey').value.trim(); if (k){ if (isG) n.ai.gkey = k; else n.ai.key = k; } if (isG) n.ai.gmodel = $('#aiModel').value; else n.ai.model = $('#aiModel').value; save(); return k; };
+  document.querySelectorAll('#aiProv button').forEach(b => b.onclick = () => { n.ai.provider = b.dataset.v; save(); openProfile(); });
+  $('#aiSave').onclick = () => { const k = keepKey(); G().toast(k ? 'Ключ сохранён' : 'Модель сохранена'); openProfile(); };
+  $('#aiTest').onclick = async () => { keepKey();
     G().toast('Проверяю…'); try { await AI.ask({system: 'Отвечай одним словом.', messages: [{role:'user', content:'Скажи «работает».'}], max: 200, effort: 'low'}); G().toast('Ключ работает ✅'); } catch(e){ G().toast(aiErrText(e)); } };
-  const del = $('#aiDel'); if (del) del.onclick = () => { delete n.ai.key; save(); openProfile(); G().toast('Ключ удалён'); };
+  const ls = $('#aiList'); if (ls) ls.onclick = async () => { keepKey(); if (!n.ai.gkey){ G().toast('Сначала вставь ключ'); return; }
+    try { const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', {headers: {'x-goog-api-key': n.ai.gkey}}); const d = await r.json();
+      if (!r.ok) throw Object.assign(new Error((d.error && d.error.message) || r.status), {status: r.status, gemini: true});
+      const list = (d.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /gemini/.test(m.name) && !/embedding|tts|image-generation|live|audio/.test(m.name)).map(m => m.name.replace(/^models\//, ''));
+      if (!list.length) throw new Error('модели не найдены');
+      n.ai.gmodels = list; if (!list.includes(n.ai.gmodel)) n.ai.gmodel = list.find(x => /flash/.test(x) && !/lite|preview|exp/.test(x)) || list[0];
+      save(); openProfile(); G().toast('Найдено моделей: ' + list.length);
+    } catch(e){ G().toast(aiErrText(e)); } };
+  const del = $('#aiDel'); if (del) del.onclick = () => { if (isG) delete n.ai.gkey; else delete n.ai.key; save(); openProfile(); G().toast('Ключ удалён'); };
 }
 
 /* ---------- AI ---------- */
@@ -561,32 +580,73 @@ function loadSDK(){
 }
 function aiErrText(e){
   if (e && e.code === 'nokey') return 'Добавь API-ключ в ⚙︎ Профиль';
-  const st = e && e.status;
-  if (st === 401) return 'Ключ не подошёл, проверь его';
+  const st = e && e.status; const msg = (e && e.message) || '';
+  if (st === 401 || /API key not valid|API_KEY_INVALID/i.test(msg)) return 'Ключ не подошёл, проверь его';
+  if (e && e.gemini && st === 404) return 'Такой модели нет. В ⚙︎ нажми «Загрузить модели» и выбери другую';
+  if (e && e.gemini && st === 403) return 'Ключ не даёт доступа к Gemini, проверь его в Google AI Studio';
   if (st === 429) return 'Слишком много запросов или кончился лимит, попробуй позже';
   if (st === 400 && /credit|balance/i.test(e.message || '')) return 'На счёте Anthropic нет средств';
   return 'Ошибка ИИ: ' + ((e && e.message) || e);
 }
 function aiErr(e){ return `<div class="card"><p class="note" style="margin:0">${esc(aiErrText(e))}</p>${e && e.code === 'nokey' ? '<button class="btn sm acc" style="margin-top:8px" onclick="document.getElementById(\'nutProfile\').click()">Открыть профиль</button>' : ''}</div>`; }
+function toGeminiSchema(sc){
+  if (Array.isArray(sc)) return sc.map(toGeminiSchema);
+  if (!sc || typeof sc !== 'object') return sc;
+  const o = {};
+  for (const [k, v] of Object.entries(sc)){
+    if (k === 'additionalProperties') continue;
+    if (k === 'type') o.type = String(v).toUpperCase();
+    else if (k === 'properties') o.properties = Object.fromEntries(Object.entries(v).map(([pk, pv]) => [pk, toGeminiSchema(pv)]));
+    else if (k === 'items') o.items = toGeminiSchema(v);
+    else o[k] = v;
+  }
+  return o;
+}
+function toGeminiParts(content){
+  if (typeof content === 'string') return [{text: content}];
+  return content.map(b => b.type === 'image' ? {inline_data: {mime_type: b.source.media_type, data: b.source.data}} : {text: b.text});
+}
+async function geminiAsk({system, messages, schema, max}){
+  const n = N(); const key = n.ai.gkey;
+  if (!key){ const e = new Error('nokey'); e.code = 'nokey'; throw e; }
+  const model = n.ai.gmodel || 'gemini-2.5-flash';
+  const body = {
+    systemInstruction: {parts: [{text: system}]},
+    contents: messages.map(m => ({role: m.role === 'assistant' ? 'model' : 'user', parts: toGeminiParts(m.content)})),
+    generationConfig: Object.assign({maxOutputTokens: Math.max(max, 8192)}, schema ? {responseMimeType: 'application/json', responseSchema: toGeminiSchema(schema)} : {})
+  };
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    method: 'POST', headers: {'content-type': 'application/json', 'x-goog-api-key': key}, body: JSON.stringify(body)});
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok){ const e = new Error((data.error && data.error.message) || ('HTTP ' + res.status)); e.status = res.status; e.gemini = true; throw e; }
+  const cand = (data.candidates || [])[0];
+  if (!cand){ throw new Error(data.promptFeedback && data.promptFeedback.blockReason ? 'ИИ отказался отвечать на этот запрос' : 'ИИ ничего не ответил'); }
+  if (cand.finishReason === 'SAFETY' || cand.finishReason === 'PROHIBITED_CONTENT') throw new Error('ИИ отказался отвечать на этот запрос');
+  const text = ((cand.content && cand.content.parts) || []).filter(p => p.text && !p.thought).map(p => p.text).join('');
+  if (cand.finishReason === 'MAX_TOKENS' && schema) throw new Error('ответ получился слишком длинным, попробуй короче');
+  if (!schema) return text;
+  try { return JSON.parse(text); } catch(e){ throw new Error('ИИ вернул неполный ответ, попробуй ещё раз'); }
+}
+async function anthropicAsk({system, messages, schema, max, effort}){
+  const n = N(); if (!n.ai.key){ const e = new Error('nokey'); e.code = 'nokey'; throw e; }
+  await loadSDK();
+  const client = new window.Anthropic({apiKey: n.ai.key, dangerouslyAllowBrowser: true});
+  const req = {model: n.ai.model || 'claude-opus-5-6', max_tokens: max, system, messages,
+    betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
+    output_config: schema ? {effort, format: {type: 'json_schema', schema}} : {effort}};
+  for (let attempt = 0; attempt < 2; attempt++){
+    const res = await client.beta.messages.create(req);
+    if (res.stop_reason === 'schema_enforcement_failed') continue;
+    if (res.stop_reason === 'refusal') throw new Error('ИИ отказался отвечать на этот запрос');
+    if (res.stop_reason === 'max_tokens') throw new Error('ответ получился слишком длинным, попробуй короче');
+    const text = res.content.filter(b => b.type === 'text').map(b => b.text).join('');
+    if (!schema) return text;
+    try { return JSON.parse(text); } catch(e){ if (attempt) throw new Error('ИИ вернул неполный ответ'); }
+  }
+  throw new Error('ИИ не смог оформить ответ, попробуй ещё раз');
+}
 const AI = {
-  async ask({system, messages, schema, max = 4000, effort = 'medium'}){
-    const n = N(); if (!n.ai.key){ const e = new Error('nokey'); e.code = 'nokey'; throw e; }
-    await loadSDK();
-    const client = new window.Anthropic({apiKey: n.ai.key, dangerouslyAllowBrowser: true});
-    const req = {model: n.ai.model || 'claude-opus-5-6', max_tokens: max, system, messages,
-      betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
-      output_config: schema ? {effort, format: {type: 'json_schema', schema}} : {effort}};
-    for (let attempt = 0; attempt < 2; attempt++){
-      const res = await client.beta.messages.create(req);
-      if (res.stop_reason === 'schema_enforcement_failed') continue;
-      if (res.stop_reason === 'refusal') throw new Error('ИИ отказался отвечать на этот запрос');
-      if (res.stop_reason === 'max_tokens') throw new Error('ответ получился слишком длинным, попробуй короче');
-      const text = res.content.filter(b => b.type === 'text').map(b => b.text).join('');
-      if (!schema) return text;
-      try { return JSON.parse(text); } catch(e){ if (attempt) throw new Error('ИИ вернул неполный ответ'); }
-    }
-    throw new Error('ИИ не смог оформить ответ, попробуй ещё раз');
-  },
+  ask(opts){ const o = Object.assign({max: 4000, effort: 'medium'}, opts); return (N().ai.provider === 'anthropic' ? anthropicAsk : geminiAsk)(o); },
   meal(content){
     const schema = {type:'object', additionalProperties:false, required:['items','note'], properties:{
       items:{type:'array', items:{type:'object', additionalProperties:false, required:['name','grams','kcal','protein','fat','carbs'], properties:{
