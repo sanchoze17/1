@@ -430,7 +430,7 @@ const RAW_READY = {cottage5:[200,'snack'], cottage9:[200,'snack'], cottage0:[200
   granola:[50,'snack'], whey:[30,'snack'], protein_bar:[60,'snack'], dark_chocolate:[20,'snack'], tuna:[120,'protein'], corn:[80,'veg'],
   tomato:[150,'veg'], cucumber:[150,'veg'], pepper:[120,'veg'], carrot:[100,'veg'], cabbage:[100,'veg']};
 function rawRecipe(id){ const d = RAW_READY[id]; const f = FOOD[id]; if (!d || !d[0] || !f) return null;
-  return {id: 'raw:' + id, raw: true, food: id, role: d[1], n: f.n.replace(/ \((сух|сыр)\w*\)/, ''), type: d[1] === 'protein' ? 'main' : d[1] === 'veg' || d[1] === 'carb' ? 'side' : 'snack',
+  return {id: 'raw:' + id, raw: true, food: id, role: d[1], n: f.n.replace(/ \((сух|сыр)[а-яё]*\)/, ''), type: d[1] === 'protein' ? 'main' : d[1] === 'veg' || d[1] === 'carb' ? 'side' : 'snack',
     serv: 1, pg: d[0], ing: [[id, d[0]]], ps: macrosOf([[id, d[0]]]), grams: d[0], steps: ['Можно есть как есть, готовить не нужно.'], min: 0, main: [id]}; }
 function rawAvailable(pan, roles){ return Object.keys(RAW_READY).map(rawRecipe).filter(r => r && (!roles || roles.includes(r.role)) && (pan.get(r.food) || 0) >= r.pg * 0.5); }
 // сколько порций можно приготовить из того, что есть (0 - какого-то продукта нет)
@@ -604,7 +604,7 @@ function vPlan(){
   let h = t ? '' : needProfileCard();
   const cl = cookedLeft();
   const cookedTxt = cl.size ? [...cl].map(([id, l]) => esc((recipeById(id)||{n:'?'}).n) + ' ' + fmtP(l) + ' порц.').join(', ') : 'пока ничего';
-  const panTxt = n.pantry.length ? n.pantry.map(x => esc(FOOD[x.food].n.replace(/ \((сух|сыр)\w*\)/, '').toLowerCase())).join(', ') : 'пока ничего';
+  const panTxt = n.pantry.length ? n.pantry.map(x => esc(FOOD[x.food].n.replace(/ \((сух|сыр)[а-яё]*\)/, '').toLowerCase())).join(', ') : 'пока ничего';
   h += `<div class="card"><div class="field"><label>Режим питания</label><select id="plGoal">${Object.entries(GOALS).map(([k,v]) => `<option value="${k}" ${k===n.profile.goal?'selected':''}>${v.n}</option>`).join('')}</select></div>
     <div class="field"><label>Приёмов пищи</label><div class="seg" id="plMeals">${[3,4,5].map(k => `<button data-v="${k}" class="${k===n.planOpts.meals?'on':''}">${k}</button>`).join('')}</div></div>
     <div class="field"><label>Из чего собирать</label><select id="plMode">${[['any','Любые блюда'],['pantry','Только из моих продуктов'],['cooked','Только из готовых блюд'],['mix','Всё, что есть дома (готовое + продукты)']].map(([k,v]) => `<option value="${k}" ${k===mode?'selected':''}>${v}</option>`).join('')}</select></div>
@@ -638,7 +638,7 @@ function drawPlan(){
     h += `<div class="card" style="margin-bottom:8px"><div class="muted small">${MEAL[it.slot]} · ${mtxt(m)}</div>
       ${partHtml(r, it.k, true)}${sd ? partHtml(sd, it.sk) : ''}${ex ? partHtml(ex, it.ek) : ''}
       <div class="row wrap" style="margin-top:8px">${r.raw ? '' : `<button class="btn sm" data-open="${r.id}">Рецепт</button>`}<button class="btn sm" data-swap="${i}">⇄ Заменить</button><button class="btn sm acc" data-ate="${i}">✓ Съел</button></div></div>`; });
-  const buy = (P.buy || []).map(([id, c]) => `${esc(FOOD[id].n.replace(/ \((сух|сыр)\w*\)/, '').toLowerCase())} (+${c} ${c === 1 ? 'блюдо' : c < 5 ? 'блюда' : 'блюд'})`).join(', ');
+  const buy = (P.buy || []).map(([id, c]) => `${esc(FOOD[id].n.replace(/ \((сух|сыр)[а-яё]*\)/, '').toLowerCase())} (+${c} ${c === 1 ? 'блюдо' : c < 5 ? 'блюда' : 'блюд'})`).join(', ');
   h += `<div class="card">${bar('Калории', sum.kcal, t && t.kcal)}${bar('Белки, г', sum.p, t && t.p)}${bar('Жиры, г', sum.f, t && t.f)}${bar('Углеводы, г', sum.c, t && t.c)}</div>
     ${P.short ? `<p class="note">${P.mode === 'cooked' ? 'Готовых блюд хватило не на все приёмы пищи. Добавь ещё готовое во вкладке «Продукты» или выбери «Всё, что есть дома».' : 'Из того, что есть дома, хватило не на все приёмы пищи.'}${buy ? ' Что докупить, чтобы вариантов стало больше: ' + buy + '.' : ''}</p>` : ''}
     ${!P.items.length ? `<p class="note">${P.mode === 'cooked' ? 'Нет готовых блюд. Добавь их во вкладке «Продукты» → «Готовое блюдо».' : 'Из этих продуктов пока нечего собрать. Добавь продукты во вкладке «Продукты».'}</p>` : ''}
@@ -719,7 +719,7 @@ function vPantry(){
   let h = `<p class="note" style="margin:0 2px 8px">Запиши, что есть дома: сырые продукты и уже готовые блюда. По ним я подберу рецепты и соберу план.</p>
     <div class="row"><button class="btn acc block" id="pAdd">＋ Сырой продукт</button><button class="btn acc block" id="pCooked">＋ Готовое блюдо</button></div>`;
   if (n.pantry.length){
-    h += `<div class="list-sep">Есть дома</div>` + n.pantry.map((x, i) => `<div class="ex"><div class="ex-main"><div class="ex-name">${esc(FOOD[x.food].n)}</div><div class="ex-sub">${r0(x.g)} г</div></div>
+    h += `<div class="list-sep">Есть дома</div><p class="note" style="margin:0 2px 4px">Нажми на продукт, чтобы увидеть, что из него приготовить.</p>` + n.pantry.map((x, i) => `<div class="ex"><div class="ex-main" data-pr="${x.food}"><div class="ex-name">${esc(FOOD[x.food].n)}</div><div class="ex-sub">${r0(x.g)} г · рецепты ›</div></div>
       <button class="icon-btn" data-pe="${i}" aria-label="Изменить">✎</button><button class="icon-btn" data-pd="${i}" aria-label="Удалить">✕</button></div>`).join('');
     h += `<div class="row" style="margin-top:10px"><button class="btn block" id="pWhat">🍳 Что приготовить</button><button class="btn block" id="pAI">✨ Рецепты от ИИ</button></div>`;
   } else h += `<div class="empty">Пока пусто. Сырое: куриное филе 500 г, рис 1 кг. Готовое: плов 3 порции, котлеты 4 порции.</div>`;
@@ -736,8 +736,9 @@ function vPantry(){
   NV().querySelectorAll('[data-pe]').forEach(el => el.onclick = () => editPantry(+el.dataset.pe));
   NV().querySelectorAll('[data-bd]').forEach(el => el.onclick = () => { n.batches = n.batches.filter(x => x.id !== el.dataset.bd); save(); vPantry(); });
   NV().querySelectorAll('[data-open]').forEach(el => el.onclick = () => openRecipe(el.dataset.open));
-  const w = $('#pWhat'); if (w) w.onclick = () => { n.sub = 'recipes'; recFilter = 'pantry'; save(); window.renderNutrition(); };
-  const ai = $('#pAI'); if (ai) ai.onclick = aiRecipes;
+  const w = $('#pWhat'); if (w) w.onclick = () => { n.sub = 'recipes'; recFilter = 'pantry'; recProd = ''; recQ = ''; save(); window.renderNutrition(); };
+  NV().querySelectorAll('[data-pr]').forEach(el => el.onclick = () => { n.sub = 'recipes'; recFilter = 'pantry'; recProd = el.dataset.pr; recQ = ''; save(); window.renderNutrition(); });
+  const ai = $('#pAI'); if (ai) ai.onclick = () => aiRecipes();
 }
 function addPantry(){
   G().openSheet(`<h3>Добавить продукт</h3><button class="btn acc block" id="paPhoto" style="margin-bottom:10px">📷 По фото (одно или несколько)</button><input class="search" id="paQ" placeholder="Курица, гречка, яйца…"><div id="paList"></div>
@@ -840,7 +841,7 @@ function editBatch(id){ const b = N().batches.find(x => x.id === id); if (b) bat
 function editPantry(i){ pantryGrams(FOOD[N().pantry[i].food], i); }
 
 /* ---------- RECIPES ---------- */
-let recFilter = 'all', recQ = '';
+let recFilter = 'all', recQ = '', recProd = '';
 function vRecipes(){
   const n = N();
   let h = `<input class="search" id="rcQ" placeholder="Поиск: курица, гречка, завтрак…" value="${esc(recQ)}">
@@ -849,7 +850,7 @@ function vRecipes(){
   NV().innerHTML = h;
   document.querySelectorAll('[data-rf]').forEach(b => b.onclick = () => { recFilter = b.dataset.rf; vRecipes(); });
   $('#rcQ').oninput = e => { recQ = e.target.value; drawRec(); };
-  $('#rcAI').onclick = aiRecipes;
+  $('#rcAI').onclick = () => aiRecipes(recFilter === 'pantry' ? recProd : '');
   drawRec();
 }
 function drawRec(){
@@ -857,13 +858,41 @@ function drawRec(){
   let list = allRecipes().filter(r => !q || r.n.toLowerCase().includes(q) || (r.ing || []).some(([id]) => FOOD[id].n.toLowerCase().includes(q) || FOOD[id].al.some(a => a.includes(q))));
   if (['breakfast','main','snack','side'].includes(recFilter)) list = list.filter(r => r.type === recFilter);
   if (recFilter === 'my') list = list.filter(r => r.my);
-  let withCov = list.map(r => [r, r.ing && n.pantry.length ? coverage(r) : null]);
   if (recFilter === 'pantry'){
     if (!n.pantry.length){ $('#rcList').innerHTML = '<div class="empty">Добавь продукты во вкладке «Продукты», и я покажу, что из них приготовить.</div>'; return; }
-    withCov = withCov.filter(([,c]) => c && c.k >= 0.5).sort((a,b) => b[1].k - a[1].k);
+    drawPantryRec(list); return;
   }
+  let withCov = list.map(r => [r, r.ing && n.pantry.length ? coverage(r) : null]);
   $('#rcList').innerHTML = withCov.map(([r, c]) => `<div class="ex" data-open="${r.id}"><div class="ex-main"><div class="ex-name">${esc(r.n)}</div>
       <div class="ex-sub">${TYPE[r.type] || ''} · порция ${mtxt(r.ps)}${c ? ` · есть ${r0(c.k*100)}%${c.missing.length ? ', нет: ' + c.missing.slice(0,2).map(m => FOOD[m].n.toLowerCase()).join(', ') : ''}` : ''}</div></div></div>`).join('') || '<div class="empty">Ничего не нашлось.</div>';
+  document.querySelectorAll('#rcList [data-open]').forEach(el => el.onclick = () => openRecipe(el.dataset.open));
+}
+
+// «Что приготовить»: выбор конкретного продукта, сначала то, что можно сделать сейчас
+const shortName = id => FOOD[id].n.replace(/ \((сух|сыр)[а-яё]*\)/, '');
+function drawPantryRec(list){
+  const n = N(); const pan = panMap();
+  const hasIng = (r, id) => !!r.ing && r.ing.some(([x]) => eqOf(id).includes(x));
+  const prods = [...new Set(n.pantry.map(x => x.food))].filter(id => FOOD[id]);
+  const real = list.filter(r => r.ing && r.ing.length);
+  const usesMine = r => r.ing.some(([x, g]) => !optionalIng(r, x, g) && haveG(pan, x) > 0);
+  if (recProd && !prods.includes(recProd)) recProd = '';
+  const pool = recProd ? real.filter(r => hasIng(r, recProd)) : real.filter(usesMine);
+  const missOf = r => r.ing.filter(([x, g]) => !optionalIng(r, x, g) && haveG(pan, x) < g / r.serv * 0.5).map(x => x[0]);
+  const mineCount = r => r.ing.filter(([x, g]) => !optionalIng(r, x, g) && haveG(pan, x) > 0).length;
+  const can = pool.filter(r => maxPortions(r, pan) >= 0.5).sort((a, b) => mineCount(b) - mineCount(a));
+  const near = pool.filter(r => maxPortions(r, pan) < 0.5).map(r => [r, missOf(r)]).filter(([, m]) => m.length && m.length <= 2).sort((a, b) => a[1].length - b[1].length);
+  const cnt = id => real.filter(r => hasIng(r, id) && maxPortions(r, pan) >= 0.5).length;
+  const row = (r, miss) => `<div class="ex" data-open="${r.id}"><div class="ex-main"><div class="ex-name">${esc(r.n)}</div>
+      <div class="ex-sub">${TYPE[r.type] || ''} · ${r.min ? r.min + ' мин · ' : ''}порция ${mtxt(r.ps)}${miss ? ` · докупить: ${esc(miss.map(m => shortName(m).toLowerCase()).join(', '))}` : ''}</div></div></div>`;
+  let h = `<div class="note" style="margin:2px 2px 6px">Выбери продукт, чтобы увидеть рецепты только с ним.</div>
+    <div class="chips" style="flex-wrap:wrap">${`<button class="chip ${!recProd ? 'on' : ''}" data-rp="">Все мои</button>`}${prods.map(id => `<button class="chip ${recProd === id ? 'on' : ''}" data-rp="${id}">${esc(shortName(id))} · ${cnt(id)}</button>`).join('')}</div>`;
+  h += `<div class="list-sep">Можно приготовить сейчас · ${can.length}</div>` + (can.length ? can.map(r => row(r)).join('') : `<div class="empty">${recProd ? 'Из того, что есть, с этим продуктом пока ничего не выходит.' : 'Пока ничего не выходит целиком из твоих продуктов.'}</div>`);
+  if (near.length) h += `<div class="list-sep">Не хватает 1-2 продуктов · ${near.length}</div>` + near.map(([r, m]) => row(r, m)).join('');
+  if (recProd) h += `<button class="btn acc block" id="rcAIp" style="margin-top:10px">✨ Рецепты от ИИ: ${esc(shortName(recProd).toLowerCase())}</button>`;
+  $('#rcList').innerHTML = h;
+  const ap = $('#rcAIp'); if (ap) ap.onclick = () => aiRecipes(recProd);
+  document.querySelectorAll('#rcList [data-rp]').forEach(b => b.onclick = () => { recProd = b.dataset.rp; drawRec(); });
   document.querySelectorAll('#rcList [data-open]').forEach(el => el.onclick = () => openRecipe(el.dataset.open));
 }
 
@@ -971,7 +1000,7 @@ function openProfile(){
 /* ---------- AI ---------- */
 function loadSDK(){
   if (window.Anthropic) return Promise.resolve();
-  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'anthropic-sdk.js?v=12'; s.onload = res; s.onerror = () => rej(new Error('Не удалось загрузить модуль ИИ, проверь интернет')); document.head.appendChild(s); });
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'anthropic-sdk.js?v=13'; s.onload = res; s.onerror = () => rej(new Error('Не удалось загрузить модуль ИИ, проверь интернет')); document.head.appendChild(s); });
 }
 function aiErrText(e){
   if (e && e.code === 'nokey') return 'Добавь API-ключ в ⚙︎ Профиль';
@@ -1097,31 +1126,31 @@ const AI = {
     return this.ask({system: 'Ты помогаешь вести список продуктов дома. По фото найди сырые продукты и полуфабрикаты (мясо, рыбу, яйца, крупы, макароны, молочку, овощи, фрукты, орехи и т.п.). Для каждого дай короткое русское название, оцени общий вес в граммах (по упаковке, если вес на ней виден; яйцо около 55 г) и выбери самый близкий food_id из списка базы. Если подходящего нет, ставь none. Одинаковые продукты с разных фото объединяй, если это явно тот же продукт. Соль, специи и соусы пропускай. В note коротко (до 20 слов) напиши, в чём не уверен, или пустую строку. База: ' + list,
       messages: [{role:'user', content}], schema, max: 3000, effort: 'low'});
   },
-  recipes(pantryText, goal){
+  recipes(pantryText, goal, focus){
     const schema = {type:'object', additionalProperties:false, required:['recipes'], properties:{recipes:{type:'array', items:{type:'object', additionalProperties:false,
       required:['title','type','servings','minutes','ingredients','steps','kcal','protein','fat','carbs'], properties:{
         title:{type:'string'}, type:{type:'string', enum:['breakfast','main','snack','side']}, servings:{type:'integer'}, minutes:{type:'integer'},
         ingredients:{type:'array', items:{type:'string'}}, steps:{type:'array', items:{type:'string'}},
         kcal:{type:'number'}, protein:{type:'number'}, fat:{type:'number'}, carbs:{type:'number'}}}}}};
     return this.ask({system: 'Ты повар и нутрициолог. Придумай до 4 простых домашних рецептов СТРОГО из продуктов пользователя. Кроме них можно брать только соль, перец, сухие специи, воду и растительное масло. Нельзя добавлять ничего другого: ни яиц, ни лука, ни чеснока, ни молока, ни муки, ни сыра, ни соусов, если их нет в списке пользователя. Не обязательно использовать все продукты сразу. Если вариантов мало, дай 1-2 рецепта, но не добавляй продукты. Пиши по-русски, шаги короткие и понятные новичку. Ингредиенты с граммами на весь рецепт, количество не больше, чем есть у пользователя. kcal, protein, fat, carbs - на одну порцию.',
-      messages: [{role:'user', content: `Мои продукты: ${pantryText}. Цель питания: ${goal}.`}], schema, max: 6000, effort: 'medium'});
+      messages: [{role:'user', content: `Мои продукты: ${pantryText}. Цель питания: ${goal}.` + (focus ? ` Каждый рецепт должен быть именно с продуктом «${focus}» как главным ингредиентом, разными способами приготовления.` : '')}], schema, max: 6000, effort: 'medium'});
   }
 };
-async function aiRecipes(){
+async function aiRecipes(focusId){
   const n = N();
   const pantryText = n.pantry.length ? n.pantry.map(x => `${FOOD[x.food].n} ${r0(x.g)} г`).join(', ') : '';
-  G().openSheet(`<h3>Рецепты от ИИ</h3><div class="field"><label>Из чего готовить</label><textarea id="arT" style="height:80px" placeholder="куриное филе 500 г, рис, помидоры">${esc(pantryText)}</textarea></div>
+  G().openSheet(`<h3>Рецепты от ИИ${focusId && FOOD[focusId] ? ': ' + esc(shortName(focusId).toLowerCase()) : ''}</h3><div class="field"><label>Из чего готовить</label><textarea id="arT" style="height:80px" placeholder="куриное филе 500 г, рис, помидоры">${esc(pantryText)}</textarea></div>
     <button class="btn acc block" id="arGo">✨ Придумать</button><div id="arOut" style="margin-top:10px"></div>`);
   $('#arGo').onclick = async () => { const t = $('#arT').value.trim(); if (!t) return;
     $('#arOut').innerHTML = '<div class="empty">ИИ придумывает рецепты…</div>';
-    try { const r = await AI.recipes(t, GOALS[n.profile.goal].n);
+    try { const r = await AI.recipes(t, GOALS[n.profile.goal].n, focusId && FOOD[focusId] ? shortName(focusId).toLowerCase() : '');
       const allowed = new Set(); t.toLowerCase().split(/[,;\n]+/).forEach(part => matchFoods(part).forEach(f => eqOf(f.id).forEach(e => allowed.add(e))));
       STRICT_BASIC.forEach(x => allowed.add(x));
       const bad = x => { const miss = []; for (const ing of x.ingredients){ const s = ing.toLowerCase();
           if (/по вкусу|соль|чёрн|черн|молот|специ|приправ|паприк|зир[аы]|лавров|кориандр|куркум|вода|воды|растительн|подсолнечн|оливков/.test(s) && !/сливочн/.test(s)) continue;
           const clean = s.replace(/\d+([.,]\d+)?\s*(кг|г|гр|мл|л|шт)?\.?/g, ' ');
           const fs = matchFoods(clean); if (!fs.length || fs.some(f => allowed.has(f.id))) continue;
-          const f = matchFood(clean) || fs[0]; miss.push(f.n.replace(/ \((сух|сыр)\w*\)/, '').toLowerCase()); }
+          const f = matchFood(clean) || fs[0]; miss.push(f.n.replace(/ \((сух|сыр)[а-яё]*\)/, '').toLowerCase()); }
         return [...new Set(miss)]; };
       r.recipes.forEach(x => { x.miss = bad(x); });
       const good = r.recipes.filter(x => !x.miss.length), off = r.recipes.filter(x => x.miss.length);
