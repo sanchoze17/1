@@ -309,6 +309,8 @@ function maxPortions(r, pan){
   return k === Infinity ? 0 : k;
 }
 const fromPantry = (r, pan) => maxPortions(r, pan) >= 0.5;
+// яичница, варёные яйца и т.п. тоже белок к гарниру
+const eggMain = r => !!(r && r.ing && r.ps && r.ing.some(x => x[0] === 'egg') && r.ps.c*4/Math.max(1, r.ps.kcal) < 0.2 && r.ps.p*4/Math.max(1, r.ps.kcal) > 0.25);
 const usesPantry = mode => mode === 'pantry' || mode === 'mix';
 function newStock(){ return {left: cookedLeft(), pan: panMap()}; }
 function consume(stock, id, k, mode){
@@ -338,18 +340,25 @@ function candidatesFor(slot, mode, used, stock){
   const pick = ign => {
     const ok = r => ign || !used.has(r.id);
     let c = cooked.filter(r => type.includes(r.type) && ok(r));
+    const lunchy = slot === 'lunch' || slot === 'dinner';
     c = c.concat(allRecipes().filter(r => type.includes(r.type) && ok(r) && !(left.get(r.id) > 0 && mode === 'mix') && fromPantry(r, pan)));
     c = c.concat(rawAvailable(pan, rawRoles).filter(ok));
+    // яйца к гарниру - только если мяса, рыбы, сосисок и т.п. для этого приёма уже нет
+    if (lunchy && !c.length) c = allRecipes().filter(r => eggMain(r) && ok(r) && fromPantry(r, pan));
     if (!c.length && mode === 'mix') c = cooked.filter(ok);
     return c;
   };
   let c = pick(false); if (!c.length) c = pick(true);
   return c;
 }
-function portionFor(r, kcal){ const k = kcal / Math.max(r.ps.kcal, 1); return Math.min(r.type === 'breakfast' || r.raw ? 2 : 2.5, Math.max(0.5, Math.round(k*4)/4)); }
+function portionFor(r, kcal){ const k = kcal / Math.max(r.ps.kcal, 1); return Math.min(r.type === 'breakfast' || r.type === 'snack' || r.raw ? 2 : 2.5, Math.max(0.5, Math.round(k*4)/4)); }
 // гарнир: блюдо с типом side или «почти только углеводы» (например, своё блюдо «Макароны»)
-function isSideLike(r){ if (!r || !r.ps) return false; if (r.type === 'side') return true; const k = Math.max(1, r.ps.kcal); return r.type === 'main' && r.ps.p*4/k < 0.16 && r.ps.c*4/k > 0.5; }
-function isStarch(r){ const k = Math.max(1, r.ps.kcal); return r.ps.c*4/k >= 0.45; }
+const SIDE_NAME = /булгур|гречк|(^|\s)рис($|\s|а)|макарон|спагет|паста($|\s)|картоф|картош|пюре|кускус|перлов|пшен|киноа|лапш|чечевиц|батат/i;
+const NOT_SIDE_NAME = /(с|и)\s+(кур|мяс|говяд|свин|рыб|фарш|индей|котлет|тунц|кревет|яйц|сосис|печен|лосос|минта|хек)|по-флотски|плов|запеканк|суп|борщ|болонь/i;
+const sideByName = r => SIDE_NAME.test(r.n || '') && !NOT_SIDE_NAME.test(r.n || '');
+function isSideLike(r){ if (!r || !r.ps) return false; if (r.type === 'side') return true; if (r.type !== 'main') return false; const k = Math.max(1, r.ps.kcal);
+  if (sideByName(r) && r.ps.p*4/k < 0.22) return true; return r.ps.p*4/k < 0.16 && r.ps.c*4/k > 0.5; }
+function isStarch(r){ const k = Math.max(1, r.ps.kcal); return r.ps.c*4/k >= 0.45 || (sideByName(r) && r.ps.c*4/k >= 0.3); }
 const PORT = [0.5,0.75,1,1.25,1.5,1.75,2,2.25,2.5];
 function capFor(r, mode, stock){
   if ((mode === 'cooked' || mode === 'mix') && (stock.left.get(r.id) || 0) > 0) return Math.floor(stock.left.get(r.id) * 4) / 4;
@@ -360,11 +369,15 @@ function makeItem(slot, r, t, meals, mode, stock){
   mode = mode || N().planOpts.mode; stock = stock || newStock();
   const target = t ? t.kcal * shareFor(meals, slot) : r.ps.kcal;
   let mainCap = capFor(r, mode, stock);
+  const lightSlot = slot === 'breakfast' || slot === 'snack';
   if (mainCap < 99 && (slot === 'lunch' || slot === 'dinner') && (stock.mainLeft || 1) > 1) mainCap = Math.max(Math.min(mainCap, 0.5), Math.floor(mainCap / stock.mainLeft * 4) / 4);
+  if (mainCap < 99 && lightSlot && (stock.lightLeft || 1) > 1) mainCap = Math.max(Math.min(mainCap, 0.5), Math.floor(mainCap / stock.lightLeft * 4) / 4);
+  if (lightSlot && r.type === 'main') mainCap = Math.min(mainCap, 1);   // основное блюдо на перекус - не больше порции
+  const usedP = stock.usedParts || new Set();
   const cap = k => mainCap < 99 ? Math.max(0.25, Math.min(k, mainCap)) : k;
   const carbShare = r.ps.c * 4 / Math.max(1, r.ps.kcal);
   let it = null;
-  if ((slot === 'lunch' || slot === 'dinner') && r.type === 'main' && !isSideLike(r) && carbShare < 0.35 && t){
+  if ((slot === 'lunch' || slot === 'dinner') && (r.type === 'main' || eggMain(r) || r.role === 'protein') && !isSideLike(r) && carbShare < 0.35 && t){
     // белковое блюдо без гарнира: подбираем гарнир и порции обоих под норму приёма пищи
     const all = allRecipes().filter(x => x.id !== r.id && isSideLike(x) && isStarch(x));
     let pool;
@@ -377,7 +390,7 @@ function makeItem(slot, r, t, meals, mode, stock){
       for (const k of PORT){ if (k > mainCap + 1e-9) break; if (k < 1 && mainCap >= 1) continue;
         for (const sk of PORT){ if (sk > sideCap + 1e-9) break;
           const cand = {slot, recipe: r.id, k, side: side.id, sk};
-          const sc = fitScore(cand, t, meals) + Math.random() * 0.15 + (sk > k * 2 ? 0.2 : 0);
+          const sc = fitScore(cand, t, meals) + Math.random() * 0.15 + (sk > k * 2 ? 0.2 : 0) + (usedP.has(side.id) ? 0.45 : 0);
           if (!best || sc < best[1]) best = [cand, sc];
         }
       }
@@ -395,11 +408,11 @@ function makeItem(slot, r, t, meals, mode, stock){
     const lunch = slot === 'lunch' || slot === 'dinner';
     const deficit = target - itemMacros(it).kcal;
     let ex = lunch ? rawAvailable(tmp.pan, ['veg']) : [];
-    if (!ex.length && deficit > 120) ex = rawAvailable(tmp.pan, lunch ? ['carb','extra','snack'] : ['snack','extra','carb']).filter(x => x.id !== it.recipe);
+    if (!ex.length && deficit > 120) ex = rawAvailable(tmp.pan, lunch ? ['carb','extra'] : ['snack','extra','carb']).filter(x => x.id !== it.recipe);
     if (ex.length){
       let best = null;
       for (const x of ex){ const xc = Math.floor(maxPortions(x, tmp.pan) * 4) / 4;
-        for (const ek of [0.5, 1, 1.5, 2]){ if (ek > xc + 1e-9) break; const cand = Object.assign({}, it, {ex: x.id, ek}); const sc = fitScore(cand, t, meals) + Math.random() * 0.1;
+        for (const ek of [0.5, 1, 1.5, 2]){ if (ek > xc + 1e-9) break; const cand = Object.assign({}, it, {ex: x.id, ek}); const sc = fitScore(cand, t, meals) + Math.random() * 0.1 + (usedP.has(x.id) ? 0.3 : 0);
           if (!best || sc < best[1]) best = [cand, sc]; } }
       if (best && (lunch || best[1] < fitScore(it, t, meals))) it = best[0];
     }
@@ -419,7 +432,11 @@ function fitScore(it, t, meals){
 function pickBest(slot, mode, used, t, meals, stock){
   const c = candidatesFor(slot, mode, used, stock); if (!c.length) return null;
   const scored = c.map(r => { const it = makeItem(slot, r, t, meals, mode, stock);
-    const bonus = mode === 'mix' && (stock.left.get(r.id) || 0) > 0 ? -0.4 : 0;   // готовое доедаем в первую очередь
+    const usedP = stock.usedParts || new Set();
+    let bonus = mode === 'mix' && (stock.left.get(r.id) || 0) > 0 ? -0.4 : 0;   // готовое доедаем в первую очередь
+    if (usedP.has(r.id)) bonus += 0.8;                                             // не повторяем то, что уже было в плане
+    if (it.side) bonus -= 0.15;
+    if ((slot === 'lunch' || slot === 'dinner') && r.type !== 'main') bonus += 0.5;                                                    // обед с гарниром лучше, чем без
     return [it, fitScore(it, t, meals) + bonus]; }).sort((a,b) => a[1]-b[1]);
   const top = scored.slice(0, Math.min(mode === 'any' ? 4 : 2, scored.length));
   return top[Math.floor(Math.random()*top.length)][0];
@@ -437,10 +454,13 @@ function generatePlan(){
   const order = slots.map((sl, i) => i).sort((a, b) => pr[slots[a]] - pr[slots[b]]);   // сначала обед и ужин, потом завтрак и перекусы
   const got = [];
   for (const i of order){ const slot = slots[i];
-    stock.mainLeft = order.filter(j => (slots[j] === 'lunch' || slots[j] === 'dinner') && !got.some(g => g[0] === j)).length;
+    stock.mainLeft = order.filter(j => (slots[j] === 'lunch' || slots[j] === 'dinner') && !got.some(g => g[0] === j) && j !== -1).length;
+    stock.lightLeft = order.filter(j => (slots[j] === 'breakfast' || slots[j] === 'snack') && !got.some(g => g[0] === j)).length;
+    stock.usedParts = stock.usedParts || new Set();
     let it = pickBest(slot, mode, used, t, meals, stock);
     if (!it){ if (mode !== 'any') continue; it = makeItem(slot, allRecipes()[0], t, meals, mode, stock); }
     used.add(it.recipe); consumeItem(stock, it, mode);
+    [it.recipe, it.side, it.ex].forEach(x => x && stock.usedParts.add(x));
     got.push([i, it]);
   }
   const items = got.sort((a, b) => a[0] - b[0]).map(x => x[1]);
@@ -808,7 +828,7 @@ function openProfile(){
 /* ---------- AI ---------- */
 function loadSDK(){
   if (window.Anthropic) return Promise.resolve();
-  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'anthropic-sdk.js?v=9'; s.onload = res; s.onerror = () => rej(new Error('Не удалось загрузить модуль ИИ, проверь интернет')); document.head.appendChild(s); });
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'anthropic-sdk.js?v=10'; s.onload = res; s.onerror = () => rej(new Error('Не удалось загрузить модуль ИИ, проверь интернет')); document.head.appendChild(s); });
 }
 function aiErrText(e){
   if (e && e.code === 'nokey') return 'Добавь API-ключ в ⚙︎ Профиль';
