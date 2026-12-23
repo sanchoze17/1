@@ -545,7 +545,7 @@ function openProfile(){
     <div class="field"><label>Модель</label><select id="aiModel">${MODELS.map(([v,t]) => `<option value="${v}" ${v===n.ai.model?'selected':''}>${t}</option>`).join('')}</select></div>
     <div class="row"><button class="btn block" id="aiSave">Сохранить ключ</button><button class="btn block" id="aiTest">Проверить</button></div>
     ${n.ai.key ? '<button class="btn danger block" id="aiDel" style="margin-top:8px">Удалить ключ</button>' : ''}
-    <p class="note">Opus 5.6 точнее всех, Haiku 5.5 — самый дешёвый.</p>`);
+    <p class="note">Opus 5.6 точнее всех, но Anthropic хранит запросы к нему 30 дней. Haiku 5.5 — самый дешёвый.</p>`);
   $('#prSave').onclick = () => { Object.assign(p, {sex: $('#prSex').value, age: $('#prAge').value.trim(), height: $('#prH').value.trim(), weight: $('#prW').value.trim(), goalWeight: $('#prGW').value.trim(), goalDate: $('#prGD').value, act: +$('#prAct').value, goal: $('#prGoal').value});
     save(); G().closeSheet(); rerender(); G().toast('Профиль сохранён'); };
   $('#aiSave').onclick = () => { const k = $('#aiKey').value.trim(); if (k) n.ai.key = k; n.ai.model = $('#aiModel').value; save(); G().toast(k ? 'Ключ сохранён' : 'Модель сохранена'); openProfile(); };
