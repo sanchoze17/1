@@ -489,11 +489,12 @@ function vPantry(){
   const ai = $('#pAI'); if (ai) ai.onclick = aiRecipes;
 }
 function addPantry(){
-  G().openSheet(`<h3>Добавить продукт</h3><input class="search" id="paQ" placeholder="Курица, гречка, яйца…"><div id="paList"></div>
+  G().openSheet(`<h3>Добавить продукт</h3><button class="btn acc block" id="paPhoto" style="margin-bottom:10px">📷 По фото (одно или несколько)</button><input class="search" id="paQ" placeholder="Курица, гречка, яйца…"><div id="paList"></div>
     <details><summary>Добавить списком</summary><div class="field"><label>Например: курица 500 г, рис 1 кг, яйца 10 шт</label><textarea id="paT" style="height:90px"></textarea></div><button class="btn acc block" id="paTxt">Добавить</button></details>`);
   const draw = () => { $('#paList').innerHTML = foodSearch($('#paQ').value).filter(f => f.cat !== 'ready').map(f => `<div class="ex" data-f="${f.id}"><div class="ex-main"><div class="ex-name">${esc(f.n)}</div></div><button class="icon-btn">＋</button></div>`).join('');
     document.querySelectorAll('#paList [data-f]').forEach(el => el.onclick = () => pantryGrams(FOOD[el.dataset.f])); };
   $('#paQ').oninput = draw; draw();
+  $('#paPhoto').onclick = pantryPhoto;
   $('#paTxt').onclick = () => { const items = parseLocal($('#paT').value).filter(i => !i.unknown); const n = N();
     for (const i of items){ const f = FOODS.find(x => x.n === i.name); const ex = n.pantry.find(x => x.food === f.id); if (ex) ex.g += i.g; else n.pantry.push({food: f.id, g: i.g}); }
     save(); G().closeSheet(); vPantry(); G().toast(items.length ? `Добавлено: ${items.length}` : 'Не узнал продукты, добавь через поиск'); };
@@ -508,6 +509,43 @@ function pantryGrams(f, idx){
   $('#pgSave').onclick = () => { const g = parseFloat($('#pgG').value.replace(',', '.')) || 0;
     if (idx != null) n.pantry[idx].g = g; else { const ex = n.pantry.find(x => x.food === f.id); if (ex) ex.g += g; else n.pantry.push({food: f.id, g}); }
     n.pantry = n.pantry.filter(x => x.g > 0); save(); G().closeSheet(); if (N().sub === 'pantry') vPantry(); G().toast('Сохранено'); };
+}
+function pantryPhoto(){
+  G().openSheet(`<h3>Продукты по фото</h3>
+    <p class="note">Сфотографируй продукты: холодильник, полку, пакеты из магазина. Можно выбрать сразу несколько фото (до 6). ИИ найдёт продукты и примерный вес, а ты проверишь список перед добавлением.</p>
+    <label class="btn acc block" style="text-align:center">📷 Сфотографировать или выбрать<input type="file" accept="image/*" multiple id="ppF" hidden></label>
+    <div class="field"><label>Подсказка (необязательно)</label><input id="ppHint" placeholder="например: курица 1 кг, рис пачка 900 г"></div>
+    <div id="ppOut" style="margin-top:10px"></div>`);
+  $('#ppF').onchange = async e => {
+    const files = Array.from(e.target.files || []).slice(0, 6); if (!files.length) return;
+    $('#ppOut').innerHTML = `<div class="empty">ИИ смотрит на ${files.length > 1 ? files.length + ' фото' : 'фото'}…</div>`;
+    try {
+      const imgs = []; for (const f of files) imgs.push(await shrink(f));
+      const hint = $('#ppHint').value.trim();
+      const content = imgs.map(b64 => ({type:'image', source:{type:'base64', media_type:'image/jpeg', data:b64}}));
+      content.push({type:'text', text: 'Какие продукты на фото и сколько их примерно в граммах?' + (hint ? ' Подсказка: ' + hint : '')});
+      const r = await AI.pantry(content);
+      pantryReview(r.items || [], r.note || '');
+    } catch(err){ $('#ppOut').innerHTML = aiErr(err); }
+  };
+}
+function pantryReview(items, note){
+  const raw = FOODS.filter(f => f.cat !== 'ready').slice().sort((a, b) => a.n.localeCompare(b.n, 'ru'));
+  const opts = sel => `<option value="">- нет в базе, пропустить -</option>` + raw.map(f => `<option value="${f.id}"${f.id === sel ? ' selected' : ''}>${esc(f.n)}</option>`).join('');
+  const rows = items.map((it, i) => { const ok = it.food_id && FOOD[it.food_id] && FOOD[it.food_id].cat !== 'ready'; return `<div class="card" style="margin-bottom:6px;padding:10px">
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-pc="${i}" ${ok ? 'checked' : ''}><b>${esc(it.name)}</b></label>
+      <div class="row" style="margin-top:6px;gap:6px"><select data-ps="${i}" style="flex:1;min-width:0;padding:9px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-size:15px">${opts(ok ? it.food_id : '')}</select>
+      <input data-pg="${i}" type="number" inputmode="decimal" value="${r0(it.grams || 0)}" style="width:80px;flex:none;padding:9px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-size:15px"> <span class="muted small" style="align-self:center">г</span></div></div>`; }).join('');
+  $('#ppOut').innerHTML = items.length ? `<div class="list-sep">Нашёл ${items.length}. Проверь вес и что выбрано правильно</div>${rows}
+      ${note ? `<p class="note">${esc(note)}</p>` : ''}<button class="btn acc block" id="ppAdd">Добавить отмеченные</button>`
+    : `<div class="empty">Продуктов на фото не нашёл. Попробуй снять ближе или при лучшем свете.</div>`;
+  document.querySelectorAll('#ppOut [data-ps]').forEach(el => el.onchange = () => { const c = document.querySelector(`[data-pc="${el.dataset.ps}"]`); c.checked = !!el.value; });
+  const btn = $('#ppAdd'); if (!btn) return;
+  btn.onclick = () => { const n = N(); let k = 0;
+    items.forEach((_, i) => { if (!document.querySelector(`[data-pc="${i}"]`).checked) return;
+      const id = document.querySelector(`[data-ps="${i}"]`).value; const g = parseFloat(String(document.querySelector(`[data-pg="${i}"]`).value).replace(',', '.')) || 0;
+      if (!id || !FOOD[id] || g <= 0) return; const ex = n.pantry.find(x => x.food === id); if (ex) ex.g += g; else n.pantry.push({food: id, g}); k++; });
+    save(); G().closeSheet(); vPantry(); G().toast(k ? `Добавлено продуктов: ${k}` : 'Ничего не отмечено'); };
 }
 function addCooked(){
   G().openSheet(`<h3>Готовое блюдо дома</h3><p class="note">Выбери блюдо, которое уже приготовлено, и сколько его осталось. Если твоего блюда нет в списке, добавь своё внизу.</p>
@@ -675,7 +713,7 @@ function openProfile(){
 /* ---------- AI ---------- */
 function loadSDK(){
   if (window.Anthropic) return Promise.resolve();
-  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'anthropic-sdk.js?v=7'; s.onload = res; s.onerror = () => rej(new Error('Не удалось загрузить модуль ИИ, проверь интернет')); document.head.appendChild(s); });
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'anthropic-sdk.js?v=8'; s.onload = res; s.onerror = () => rej(new Error('Не удалось загрузить модуль ИИ, проверь интернет')); document.head.appendChild(s); });
 }
 function aiErrText(e){
   if (e && e.code === 'nokey') return 'Добавь API-ключ в ⚙︎ Профиль';
@@ -781,6 +819,16 @@ const AI = {
         name:{type:'string'}, grams:{type:'number'}, kcal:{type:'number'}, protein:{type:'number'}, fat:{type:'number'}, carbs:{type:'number'}}}},
       note:{type:'string'}}};
     return this.ask({system: 'Ты нутрициолог. По описанию или фото еды определи каждый продукт или блюдо, оцени вес в граммах и посчитай калории, белки, жиры и углеводы для этого веса по стандартным таблицам. Названия пиши по-русски. Если вес не указан, бери обычную порцию. В note коротко (до 20 слов) напиши, что было неточно, или пустую строку.',
+      messages: [{role:'user', content}], schema, max: 3000, effort: 'low'});
+  },
+  pantry(content){
+    const ids = FOODS.filter(f => f.cat !== 'ready').map(f => f.id);
+    const list = FOODS.filter(f => f.cat !== 'ready').map(f => `${f.id}: ${f.n}`).join('; ');
+    const schema = {type:'object', additionalProperties:false, required:['items','note'], properties:{
+      items:{type:'array', items:{type:'object', additionalProperties:false, required:['name','food_id','grams'], properties:{
+        name:{type:'string'}, food_id:{type:'string', enum: ids.concat(['none'])}, grams:{type:'number'}}}},
+      note:{type:'string'}}};
+    return this.ask({system: 'Ты помогаешь вести список продуктов дома. По фото найди сырые продукты и полуфабрикаты (мясо, рыбу, яйца, крупы, макароны, молочку, овощи, фрукты, орехи и т.п.). Для каждого дай короткое русское название, оцени общий вес в граммах (по упаковке, если вес на ней виден; яйцо около 55 г) и выбери самый близкий food_id из списка базы. Если подходящего нет, ставь none. Одинаковые продукты с разных фото объединяй, если это явно тот же продукт. Соль, специи и соусы пропускай. В note коротко (до 20 слов) напиши, в чём не уверен, или пустую строку. База: ' + list,
       messages: [{role:'user', content}], schema, max: 3000, effort: 'low'});
   },
   recipes(pantryText, goal){
