@@ -236,7 +236,7 @@ function previewItems(items, meal, ai){
   const ok = items.filter(i => !i.unknown);
   const sum = ok.reduce((a, e) => add(a, e), Z());
   $('#afOut').innerHTML = items.map(i => `<div class="ex"><div class="ex-main"><div class="ex-name">${esc(i.name)} ${i.g ? `<span class="muted small">${r0(i.g)} г</span>` : ''}</div>
-      <div class="ex-sub">${i.unknown ? 'не нашёл в базе — добавь через «Продукт» или ИИ' : mtxt(i)}</div></div></div>`).join('') +
+      <div class="ex-sub">${i.unknown ? 'не нашёл в базе - добавь через «Продукт» или ИИ' : mtxt(i)}</div></div></div>`).join('') +
     (ok.length ? `<div class="cue">Итого: ${mtxt(sum)}</div><button class="btn acc block" id="afSave">Записать ${ok.length} поз.</button>` : '');
   const s = $('#afSave'); if (s) s.onclick = () => { pushLog(ok.map(i => ({name: i.name, g: i.g, kcal: i.kcal, p: i.p, f: i.f, c: i.c, ai: !!ai})), meal); G().closeSheet(); rerender(); G().toast('Записано'); };
 }
@@ -250,7 +250,7 @@ function afText(){
     catch(e){ $('#afOut').innerHTML = aiErr(e); } };
 }
 function afPhoto(){
-  $('#afBody').innerHTML = `<p class="note">Сфотографируй тарелку. ИИ определит блюда и примерный вес — это оценка, проверь граммы.</p>
+  $('#afBody').innerHTML = `<p class="note">Сфотографируй тарелку. ИИ определит блюда и примерный вес - это оценка, проверь граммы.</p>
     <label class="btn acc block" style="text-align:center">📷 Сфотографировать или выбрать<input type="file" accept="image/*" id="afF" hidden></label>
     <div class="field"><label>Подсказка (необязательно)</label><input id="afHint" placeholder="например: порция большая, курица жареная"></div>
     <div id="afOut" style="margin-top:10px"></div>`;
@@ -356,7 +356,7 @@ function planShopping(P){
   const pan = new Map(N().pantry.map(x => [x.food, x.g]));
   const miss = Object.entries(need).filter(([id, g]) => !BASIC.has(id) && (pan.get(id) || 0) < g);
   if (!miss.length) return '<p class="note">Все продукты для плана есть в твоём списке.</p>';
-  return `<details><summary>Чего не хватает (${miss.length})</summary><ol>${miss.map(([id, g]) => `<li>${esc(FOOD[id].n)} — ${r0(g - (pan.get(id)||0))} г</li>`).join('')}</ol></details>`;
+  return `<details><summary>Чего не хватает (${miss.length})</summary><ol>${miss.map(([id, g]) => `<li>${esc(FOOD[id].n)} - ${r0(g - (pan.get(id)||0))} г</li>`).join('')}</ol></details>`;
 }
 function swapDish(i){
   const n = N(); const P = n.plan; const it = P.items[i]; const t = targets();
@@ -383,7 +383,7 @@ function openRecipe(id){
       <div class="cue">1 порция${r.grams ? ` (~${r0(r.grams / r.serv)} г)` : ''}: ${mtxt(r.ps)}</div>
       ${r.ing ? `<div class="row" style="justify-content:space-between;margin:10px 0"><b>Продукты</b><div class="row"><button class="icon-btn" id="sMinus">−</button><span style="min-width:70px;text-align:center">${serv} порц.</span><button class="icon-btn" id="sPlus">＋</button></div></div>
       <div class="card">${r.ing.map(([fid, g]) => { const have = n.pantry.some(x => x.food === fid); return `<div class="row" style="justify-content:space-between;padding:3px 0"><span>${have || BASIC.has(fid) ? '✅' : '▫️'} ${esc(FOOD[fid].n)}</span><span class="muted">${r0(g*k)} г</span></div>`; }).join('')}
-      <p class="note" style="margin:6px 0 0">Соль и специи — по вкусу.${cov && cov.missing.length ? ` Не хватает: ${cov.missing.map(m => FOOD[m].n.toLowerCase()).join(', ')}.` : ''}</p></div>` :
+      <p class="note" style="margin:6px 0 0">Соль и специи - по вкусу.${cov && cov.missing.length ? ` Не хватает: ${cov.missing.map(m => FOOD[m].n.toLowerCase()).join(', ')}.` : ''}</p></div>` :
       `<div class="card">${(r.ingText || []).map(x => `<div>• ${esc(x)}</div>`).join('')}</div>`}
       <div class="h2">Как готовить</div><ol style="padding-left:20px;line-height:1.5">${r.steps.map(s => `<li style="margin-bottom:6px">${esc(s)}</li>`).join('')}</ol>
       <div class="row wrap"><button class="btn acc" id="rCooked">🍳 Приготовил</button><button class="btn" id="rLog">＋ В дневник</button>${r.my ? '<button class="btn danger" id="rDel">Удалить</button>' : ''}</div>`);
@@ -522,7 +522,7 @@ function weightChart(W, p){
     s += W.map(w => `<circle cx="${x(new Date(w.d))}" cy="${y(w.kg)}" r="3.5" fill="var(--acc)"/>`).join(''); }
   s += `<text x="${pl}" y="${Hd-6}" font-size="10" fill="var(--muted)">${startD.toLocaleDateString('ru', {day:'numeric', month:'short'})}</text>
     <text x="${Wd-pr}" y="${Hd-6}" font-size="10" text-anchor="end" fill="var(--muted)">${gd.toLocaleDateString('ru', {day:'numeric', month:'short', year:'numeric'})}</text></svg>`;
-  return (W.length ? '' : '<p class="note" style="margin:0 0 6px">Запиши первый вес, и тут появится твоя линия. Пунктир — путь до цели.</p>') + s;
+  return (W.length ? '' : '<p class="note" style="margin:0 0 6px">Запиши первый вес, и тут появится твоя линия. Пунктир - путь до цели.</p>') + s;
 }
 
 /* ---------- PROFILE ---------- */
@@ -537,7 +537,7 @@ function openProfile(){
       <div class="field" style="flex:1"><label>К дате</label><input id="prGD" type="date" value="${esc(p.goalDate)}"></div></div>
     <div class="field"><label>Активность</label><select id="prAct">${ACT.map(([v,t]) => `<option value="${v}" ${+p.act===v?'selected':''}>${t}</option>`).join('')}</select></div>
     <div class="field"><label>Режим питания</label><select id="prGoal">${Object.entries(GOALS).map(([k,v]) => `<option value="${k}" ${k===p.goal?'selected':''}>${v.n}</option>`).join('')}</select></div>
-    ${t ? `<div class="cue">Норма: <b>${t.kcal} ккал</b>, белок ${t.p} г, жиры ${t.f} г, углеводы ${t.c} г. Поддержание веса — около ${t.maint} ккал.</div>` : ''}
+    ${t ? `<div class="cue">Норма: <b>${t.kcal} ккал</b>, белок ${t.p} г, жиры ${t.f} г, углеводы ${t.c} г. Поддержание веса - около ${t.maint} ккал.</div>` : ''}
     <button class="btn acc block" id="prSave">Сохранить</button>
     <div class="h2">ИИ-помощник</div>
     <p class="note">ИИ считает еду по фото и тексту, придумывает рецепты и отвечает в чате. Нужен API-ключ. Ключ хранится только в этом браузере на телефоне, запросы идут напрямую в сервис.</p>
@@ -547,11 +547,11 @@ function openProfile(){
       <div class="field"><label>Ключ Gemini</label><input id="aiKey" type="password" autocomplete="off" placeholder="${n.ai.gkey ? 'ключ сохранён' : 'AIza…'}"></div>
       <div class="field"><label>Модель</label><select id="aiModel">${(n.ai.gmodels && n.ai.gmodels.length ? n.ai.gmodels : ['gemini-2.5-flash','gemini-2.5-flash-lite','gemini-2.5-pro']).map(v => `<option value="${esc(v)}" ${v === (n.ai.gmodel || 'gemini-2.5-flash') ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>
       <button class="btn sm ghost" id="aiList">Загрузить модели с моего ключа</button>
-      <p class="note">Для фото еды подходит любая модель Gemini, flash — быстрее и дешевле.</p>` : `
+      <p class="note">Для фото еды подходит любая модель Gemini, flash - быстрее и дешевле.</p>` : `
       <p class="note">Ключ берётся в Claude Console (API Keys), оплата Anthropic за каждый запрос.</p>
       <div class="field"><label>Ключ Anthropic</label><input id="aiKey" type="password" autocomplete="off" placeholder="${n.ai.key ? 'ключ сохранён' : 'sk-ant-…'}"></div>
       <div class="field"><label>Модель</label><select id="aiModel">${MODELS.map(([v,t]) => `<option value="${v}" ${v===n.ai.model?'selected':''}>${t}</option>`).join('')}</select></div>
-      <p class="note">Opus 5.6 точнее всех, но Anthropic хранит запросы к нему 30 дней. Haiku 5.5 — самый дешёвый.</p>`}
+      <p class="note">Opus 5.6 точнее всех, но Anthropic хранит запросы к нему 30 дней. Haiku 5.5 - самый дешёвый.</p>`}
     <div class="row" style="margin-top:8px"><button class="btn block" id="aiSave">Сохранить ключ</button><button class="btn block" id="aiTest">Проверить</button></div>
     ${(n.ai.provider === 'anthropic' ? n.ai.key : n.ai.gkey) ? '<button class="btn danger block" id="aiDel" style="margin-top:8px">Удалить ключ</button>' : ''}`);
   $('#prSave').onclick = () => { Object.assign(p, {sex: $('#prSex').value, age: $('#prAge').value.trim(), height: $('#prH').value.trim(), weight: $('#prW').value.trim(), goalWeight: $('#prGW').value.trim(), goalDate: $('#prGD').value, act: +$('#prAct').value, goal: $('#prGoal').value});
@@ -576,10 +576,12 @@ function openProfile(){
 /* ---------- AI ---------- */
 function loadSDK(){
   if (window.Anthropic) return Promise.resolve();
-  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'anthropic-sdk.js?v=4'; s.onload = res; s.onerror = () => rej(new Error('Не удалось загрузить модуль ИИ, проверь интернет')); document.head.appendChild(s); });
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'anthropic-sdk.js?v=5'; s.onload = res; s.onerror = () => rej(new Error('Не удалось загрузить модуль ИИ, проверь интернет')); document.head.appendChild(s); });
 }
 function aiErrText(e){
   if (e && e.code === 'nokey') return 'Добавь API-ключ в ⚙︎ Профиль';
+  if (e && e.code === 'busy') return 'Модели Gemini сейчас перегружены. Я попробовал несколько раз и запасные модели - попробуй через пару минут';
+  if (e && e.code === 'limit') return 'Закончился бесплатный лимит запросов Gemini на сейчас. Попробуй позже или завтра';
   const st = e && e.status; const msg = (e && e.message) || '';
   if (st === 401 || /API key not valid|API_KEY_INVALID/i.test(msg)) return 'Ключ не подошёл, проверь его';
   if (e && e.gemini && st === 404) return 'Такой модели нет. В ⚙︎ нажми «Загрузить модели» и выбери другую';
@@ -606,19 +608,46 @@ function toGeminiParts(content){
   if (typeof content === 'string') return [{text: content}];
   return content.map(b => b.type === 'image' ? {inline_data: {mime_type: b.source.media_type, data: b.source.data}} : {text: b.text});
 }
+const GEMINI_FALLBACKS = ['gemini-flash-latest','gemini-flash-lite-latest','gemini-2.5-flash','gemini-2.5-flash-lite','gemini-2.0-flash'];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function geminiModelOrder(){
+  const n = N(); const first = n.ai.gmodel || 'gemini-flash-latest';
+  const pool = (n.ai.gmodels && n.ai.gmodels.length ? n.ai.gmodels : GEMINI_FALLBACKS).filter(m => /flash/.test(m) && !/image|tts|audio|live/.test(m));
+  const rank = m => (/lite/.test(m) ? 1 : 0) + (/preview|exp/.test(m) ? 2 : 0);
+  return [first, ...pool.filter(m => m !== first).sort((x, y) => rank(x) - rank(y))].slice(0, 4);
+}
+async function geminiOnce(model, key, body){
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    method: 'POST', headers: {'content-type': 'application/json', 'x-goog-api-key': key}, body: JSON.stringify(body)});
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok){ const e = new Error((data.error && data.error.message) || ('HTTP ' + res.status)); e.status = res.status; e.gemini = true; throw e; }
+  return data;
+}
 async function geminiAsk({system, messages, schema, max}){
   const n = N(); const key = n.ai.gkey;
   if (!key){ const e = new Error('nokey'); e.code = 'nokey'; throw e; }
-  const model = n.ai.gmodel || 'gemini-2.5-flash';
   const body = {
     systemInstruction: {parts: [{text: system}]},
     contents: messages.map(m => ({role: m.role === 'assistant' ? 'model' : 'user', parts: toGeminiParts(m.content)})),
     generationConfig: Object.assign({maxOutputTokens: Math.max(max, 8192)}, schema ? {responseMimeType: 'application/json', responseSchema: toGeminiSchema(schema)} : {})
   };
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-    method: 'POST', headers: {'content-type': 'application/json', 'x-goog-api-key': key}, body: JSON.stringify(body)});
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok){ const e = new Error((data.error && data.error.message) || ('HTTP ' + res.status)); e.status = res.status; e.gemini = true; throw e; }
+  const models = geminiModelOrder(); let data = null, used = null, last = null;
+  outer: for (const model of models){
+    for (let attempt = 0; attempt < 3; attempt++){
+      try { data = await geminiOnce(model, key, body); used = model; break outer; }
+      catch(e){
+        last = e;
+        const busy = e.status === 503 || e.status === 429 || e.status === 500 || /high demand|overloaded|unavailable/i.test(e.message);
+        if (e.status === 404) continue outer;      // такой модели нет - следующая
+        if (!busy) throw e;                         // ключ, запрос и т.п. - сразу показываем
+        if (attempt < 2) await sleep(1500 * (attempt + 1));
+      }
+    }
+  }
+  if (!data){
+    const e = new Error('busy'); e.code = last && last.status === 429 ? 'limit' : 'busy'; throw e;
+  }
+  if (used !== models[0]) G().toast('Ответила запасная модель: ' + used);
   const cand = (data.candidates || [])[0];
   if (!cand){ throw new Error(data.promptFeedback && data.promptFeedback.blockReason ? 'ИИ отказался отвечать на этот запрос' : 'ИИ ничего не ответил'); }
   if (cand.finishReason === 'SAFETY' || cand.finishReason === 'PROHIBITED_CONTENT') throw new Error('ИИ отказался отвечать на этот запрос');
@@ -661,7 +690,7 @@ const AI = {
         title:{type:'string'}, type:{type:'string', enum:['breakfast','main','snack','side']}, servings:{type:'integer'}, minutes:{type:'integer'},
         ingredients:{type:'array', items:{type:'string'}}, steps:{type:'array', items:{type:'string'}},
         kcal:{type:'number'}, protein:{type:'number'}, fat:{type:'number'}, carbs:{type:'number'}}}}}};
-    return this.ask({system: 'Ты повар и нутрициолог. Придумай 4 простых домашних рецепта из продуктов пользователя (можно добавить соль, специи, масло и мелочи вроде лука). Пиши по-русски, шаги короткие и понятные новичку. Ингредиенты с граммами на весь рецепт. kcal, protein, fat, carbs — на одну порцию.',
+    return this.ask({system: 'Ты повар и нутрициолог. Придумай 4 простых домашних рецепта из продуктов пользователя (можно добавить соль, специи, масло и мелочи вроде лука). Пиши по-русски, шаги короткие и понятные новичку. Ингредиенты с граммами на весь рецепт. kcal, protein, fat, carbs - на одну порцию.',
       messages: [{role:'user', content: `Мои продукты: ${pantryText}. Цель питания: ${goal}.`}], schema, max: 6000, effort: 'medium'});
   }
 };
