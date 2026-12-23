@@ -280,7 +280,8 @@ function candidatesFor(slot, mode, used, left){
   const type = slot === 'breakfast' ? ['breakfast'] : slot === 'snack' ? ['snack','breakfast'] : ['main'];
   left = left || cookedLeft();
   if (mode === 'cooked' || mode === 'mix'){
-    const cooked = allRecipes().filter(r => (left.get(r.id) || 0) > 0 && r.type !== 'side');
+    let cooked = allRecipes().filter(r => (left.get(r.id) || 0) > 0 && !isSideLike(r));
+    if (!cooked.length && mode === 'cooked') cooked = allRecipes().filter(r => (left.get(r.id) || 0) > 0);
     let c = cooked.filter(r => type.includes(r.type) && !used.has(r.id));
     if (!c.length) c = cooked.filter(r => !used.has(r.id));       // любое готовое блюдо, если по типу нет
     if (!c.length && mode === 'cooked') c = cooked;                 // повторяем блюдо, если порции остались
@@ -296,25 +297,44 @@ function candidatesFor(slot, mode, used, left){
   return c;
 }
 function portionFor(r, kcal){ const k = kcal / Math.max(r.ps.kcal, 1); return Math.min(r.type === 'breakfast' ? 2 : 2.5, Math.max(0.5, Math.round(k*4)/4)); }
-const SIDES = ['r_rice_side','r_buckwheat_side','r_mash','r_potato_wedges'];
+// гарнир: блюдо с типом side или «почти только углеводы» (например, своё блюдо «Макароны»)
+function isSideLike(r){ if (!r || !r.ps) return false; if (r.type === 'side') return true; const k = Math.max(1, r.ps.kcal); return r.type === 'main' && r.ps.p*4/k < 0.16 && r.ps.c*4/k > 0.5; }
+function isStarch(r){ const k = Math.max(1, r.ps.kcal); return r.ps.c*4/k >= 0.45; }
+const PORT = [0.5,0.75,1,1.25,1.5,1.75,2,2.25,2.5];
 function makeItem(slot, r, t, meals, mode, left){
   mode = mode || N().planOpts.mode; left = left || cookedLeft();
   const target = t ? t.kcal * shareFor(meals, slot) : r.ps.kcal;
-  const cap = k => (mode === 'cooked' || mode === 'mix') && left.has(r.id) ? Math.max(0.25, Math.min(k, Math.floor(left.get(r.id) * 4) / 4)) : k;
+  const capOf = id => (mode === 'cooked' || mode === 'mix') && left.has(id) ? Math.floor(left.get(id) * 4) / 4 : 99;
+  const cap = k => { const c = capOf(r.id); return c < 99 ? Math.max(0.25, Math.min(k, c)) : k; };
   const carbShare = r.ps.c * 4 / Math.max(1, r.ps.kcal);
-  if ((slot === 'lunch' || slot === 'dinner') && r.type === 'main' && carbShare < 0.3 && t){
-    // мясо/рыба без гарнира: добавляем крупу или картофель, 60% калорий блюду, 40% гарниру
+  if ((slot === 'lunch' || slot === 'dinner') && r.type === 'main' && !isSideLike(r) && carbShare < 0.35 && t){
+    // белковое блюдо без гарнира: подбираем гарнир и порции обоих под норму приёма пищи
     const pan = new Set(N().pantry.map(x => x.food));
-    const opts = SIDES.map(recipeById).filter(Boolean);
-    const cookedSides = allRecipes().filter(x => x.type === 'side' && (left.get(x.id) || 0) > 0);
+    const all = allRecipes().filter(x => x.id !== r.id && isSideLike(x) && isStarch(x));
+    const cookedSides = all.filter(x => (left.get(x.id) || 0) >= 0.25);
     let pool;
     if (mode === 'cooked') pool = cookedSides;
-    else if (mode === 'mix' || mode === 'pantry') pool = cookedSides.length ? cookedSides : opts.filter(x => x.main.some(m => pan.has(m)));
-    else { const pref = opts.filter(x => x.main.some(m => pan.has(m))); pool = pref.length ? pref : opts; }
+    else if (mode === 'mix') pool = cookedSides.length ? cookedSides : all.filter(x => x.main && x.main.some(m => pan.has(m)));
+    else if (mode === 'pantry') { pool = cookedSides.concat(all.filter(x => !cookedSides.includes(x) && x.main && x.main.some(m => pan.has(m)))); }
+    else { const pref = all.filter(x => x.main && x.main.some(m => pan.has(m))); pool = pref.length ? pref : all; }
     if (pool.length){
-      const side = pool[Math.floor(Math.random() * pool.length)];
-      let sk = portionFor(side, target * 0.4); if (left.has(side.id)) sk = Math.max(0.25, Math.min(sk, Math.floor(left.get(side.id) * 4) / 4));
-      return {slot, recipe: r.id, k: cap(portionFor(r, target * 0.6)), side: side.id, sk};
+      // перебираем гарниры и порции, берём лучшее совпадение по КБЖУ (немного случайности, чтобы планы отличались)
+      const mainCap = capOf(r.id); let best = null;
+      for (const side of pool){
+        const sideCap = capOf(side.id);
+        for (const k of PORT){ if (k > mainCap + 1e-9) break; if (k < 1 && mainCap >= 1) continue;
+          for (const sk of PORT){ if (sk > sideCap + 1e-9) break;
+            const it = {slot, recipe: r.id, k, side: side.id, sk};
+            const sc = fitScore(it, t, meals) + Math.random() * 0.15 + (k < 1 ? 0.6 * (1 - k) : 0) + (sk > k * 2 ? 0.2 : 0);
+            if (!best || sc < best[1]) best = [it, sc];
+          }
+        }
+        if (mainCap < 0.5 || sideCap < 0.5){ // осталось меньше половины порции
+          const it = {slot, recipe: r.id, k: Math.max(0.25, Math.min(1, mainCap)), side: side.id, sk: Math.max(0.25, Math.min(1, sideCap))};
+          const sc = fitScore(it, t, meals) + 0.5; if (!best || sc < best[1]) best = [it, sc];
+        }
+      }
+      if (best) return best[0];
     }
   }
   return {slot, recipe: r.id, k: cap(portionFor(r, target))};
@@ -369,7 +389,7 @@ function drawPlan(){
     h += `<div class="card" style="margin-bottom:8px"><div class="muted small">${MEAL[it.slot]} · ${mtxt(m)}</div>
       <div class="ex-name" style="margin:2px 0" data-open="${r.id}">${esc(r.n)}</div>
       <div class="ex-sub">${fmtP(it.k)} порц.${r.grams ? ` · ~${r0(r.grams / r.serv * it.k)} г` : ''}</div>
-      ${sd ? `<div class="ex-name" style="margin:6px 0 2px" data-open="${sd.id}">+ ${esc(sd.n)}</div><div class="ex-sub">${fmtP(it.sk)} порц. · ~${r0(sd.grams / sd.serv * it.sk)} г</div>` : ''}
+      ${sd ? `<div class="ex-name" style="margin:6px 0 2px" data-open="${sd.id}">+ ${esc(sd.n)}</div><div class="ex-sub">${fmtP(it.sk)} порц.${sd.grams ? ` · ~${r0(sd.grams / sd.serv * it.sk)} г` : ''}</div>` : ''}
       <div class="row wrap" style="margin-top:8px"><button class="btn sm" data-open="${r.id}">Рецепт</button><button class="btn sm" data-swap="${i}">⇄ Заменить</button><button class="btn sm acc" data-ate="${i}">✓ Съел</button></div></div>`; });
   h += `<div class="card">${bar('Калории', sum.kcal, t && t.kcal)}${bar('Белки, г', sum.p, t && t.p)}${bar('Жиры, г', sum.f, t && t.f)}${bar('Углеводы, г', sum.c, t && t.c)}</div>
     ${P.short ? `<p class="note">Готовых блюд хватило не на все приёмы пищи. Добавь ещё готовое во вкладке «Продукты» или выбери «Готовые блюда + мои продукты».</p>` : ''}
@@ -404,7 +424,7 @@ function swapDish(i){
   G().openSheet(`<h3>Заменить: ${MEAL[it.slot].toLowerCase()}</h3><button class="btn acc block" id="swRand">🎲 Случайное блюдо</button>
     <div style="margin-top:10px">${cand.map(r => { const cov = n.pantry.length && r.ing ? coverage(r).k : null;
       const mi = makeItem(it.slot, r, t, n.planOpts.meals);
-      return `<div class="ex" data-pick="${r.id}"><div class="ex-main"><div class="ex-name">${esc(r.n)}${mi.side ? ' + гарнир' : ''}</div><div class="ex-sub">${mtxt(itemMacros(mi))}${cov !== null ? ` · есть ${r0(cov*100)}% продуктов` : ''}</div></div><button class="btn sm acc">Выбрать</button></div>`; }).join('')}</div>`);
+      return `<div class="ex" data-pick="${r.id}"><div class="ex-main"><div class="ex-name">${esc(r.n)}${mi.side ? ' + ' + esc(((recipeById(mi.side) || {}).n || 'гарнир').toLowerCase()) : ''}</div><div class="ex-sub">${mtxt(itemMacros(mi))}${cov !== null ? ` · есть ${r0(cov*100)}% продуктов` : ''}</div></div><button class="btn sm acc">Выбрать</button></div>`; }).join('')}</div>`);
   const pick = id => { P.items[i] = makeItem(it.slot, recipeById(id), t, n.planOpts.meals); save(); G().closeSheet(); drawPlan(); G().toast('Блюдо заменено'); };
   $('#swRand').onclick = () => pick(cand[Math.floor(Math.random()*cand.length)].id);
   document.querySelectorAll('[data-pick]').forEach(el => el.onclick = () => pick(el.dataset.pick));
@@ -655,7 +675,7 @@ function openProfile(){
 /* ---------- AI ---------- */
 function loadSDK(){
   if (window.Anthropic) return Promise.resolve();
-  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'anthropic-sdk.js?v=6'; s.onload = res; s.onerror = () => rej(new Error('Не удалось загрузить модуль ИИ, проверь интернет')); document.head.appendChild(s); });
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'anthropic-sdk.js?v=7'; s.onload = res; s.onerror = () => rej(new Error('Не удалось загрузить модуль ИИ, проверь интернет')); document.head.appendChild(s); });
 }
 function aiErrText(e){
   if (e && e.code === 'nokey') return 'Добавь API-ключ в ⚙︎ Профиль';
