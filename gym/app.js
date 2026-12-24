@@ -5,7 +5,7 @@ const BY_ID = Object.fromEntries(DB.map(e => [e.id, e]));
 const KEY = 'gymapp.v1';
 
 const GROUPS = {chest:'Грудь', back:'Спина', shoulders:'Плечи', traps:'Трапеции', biceps:'Бицепс', triceps:'Трицепс',
-  quads:'Квадрицепс', hams:'Бицепс бедра', glutes:'Ягодицы', calves:'Икры', abs:'Пресс', lowback:'Поясница', neck:'Шея', mobility:'Разминка'};
+  quads:'Квадрицепс', hams:'Бицепс бедра', glutes:'Ягодицы', calves:'Икры', abs:'Пресс', lowback:'Поясница', forearms:'Предплечья', neck:'Шея', mobility:'Разминка'};
 const EQ = {machine:'Тренажёр', cable:'Блок', smith:'Смит', barbell:'Штанга', dumbbell:'Гантели', body:'Свой вес', band:'Резинка', ball:'Мяч', plate:'Блин'};
 const SUBS = {
   chest:{press:'Жимы', incline:'Жимы на наклонной', fly:'Сведения/разведения', dip:'Брусья', pushup:'Отжимания', pullover:'Пуловеры', row:'Тяги'},
