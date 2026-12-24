@@ -56,11 +56,11 @@ function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add(
 function alternatives(e){
   const key = e.g + '/' + e.s;
   const rel = RELATED[key] || [];
-  const same = DB.filter(x => x.id !== e.id && x.g === e.g && x.s === e.s);
-  const near = DB.filter(x => x.id !== e.id && !(x.g === e.g && x.s === e.s) && rel.includes(x.g + '/' + x.s));
+  const same = DB.filter(x => !x.hide && x.id !== e.id && x.g === e.g && x.s === e.s);
+  const near = DB.filter(x => !x.hide && x.id !== e.id && !(x.g === e.g && x.s === e.s) && rel.includes(x.g + '/' + x.s));
   const score = x => (x.gen ? 0 : 10) + (x.e === e.e ? 1 : 0);
   same.sort((a,b) => score(a) - score(b)); near.sort((a,b) => score(a) - score(b));
-  const other = DB.filter(x => x.id !== e.id && x.g === e.g && !same.includes(x) && !near.includes(x) && x.gen);
+  const other = DB.filter(x => !x.hide && x.id !== e.id && x.g === e.g && !same.includes(x) && !near.includes(x) && x.gen);
   return {same, near, other};
 }
 function restSeconds(r){
@@ -211,7 +211,7 @@ function drawBaseList(){
   const q = baseQ.trim().toLowerCase();
   const words = q.split(/\s+/).filter(Boolean);
   const order = Object.keys(GROUPS);
-  const list = DB.filter(e => (!baseG || e.g === baseG) && (!baseE || e.e === baseE) &&
+  const list = DB.filter(e => !e.hide && (!baseG || e.g === baseG) && (!baseE || e.e === baseE) &&
     words.every(w => (e.n + ' ' + e.en + ' ' + GROUPS[e.g] + ' ' + EQ[e.e]).toLowerCase().includes(w)))
     .sort((a,b) => order.indexOf(a.g) - order.indexOf(b.g) || (a.gen === b.gen ? 0 : a.gen ? -1 : 1) || a.id.localeCompare(b.id));
   let h = `<div class="muted small" style="margin:2px 2px 8px">Найдено: ${list.length}</div>`;
@@ -219,7 +219,7 @@ function drawBaseList(){
   for (const e of list){
     if (!baseG && e.g !== lastG && !q){ h += `<div class="list-sep">${GROUPS[e.g]}</div>`; lastG = e.g; }
     h += `<div class="ex" data-id="${e.id}">${pic(e,'th')}<div class="ex-main"><div class="ex-name">${esc(e.n)}</div>
-      <div class="ex-sub">${GROUPS[e.g]} · ${EQ[e.e]}${e.m==='compound' ? ' · базовое' : ''}</div></div>
+      <div class="ex-sub">${GROUPS[e.g]} · ${EQ[e.e]}${e.m==='compound' ? ' · базовое' : ''}${e.vars ? ' · вариантов: ' + (e.vars.length + 1) : ''}</div></div>
       <button class="icon-btn add" data-add="${e.id}" aria-label="Добавить">＋</button></div>`;
   }
   if (!list.length) h += `<div class="empty">Ничего не нашлось. Попробуй другое слово.</div>`;
@@ -257,7 +257,9 @@ function openExercise(id, ctx){
     <div class="en">${it && it.name && it.name !== e.n ? 'В базе: ' + esc(e.n) + ' · ' : ''}${esc(e.en)}</div>
     <div style="margin-top:8px"><span class="tag acc">${GROUPS[e.g]}</span><span class="tag blue">${EQ[e.e]}</span><span class="tag">${e.m==='compound'?'Базовое':'Изолирующее'}</span>${SUBS[e.g] && SUBS[e.g][e.s] ? `<span class="tag">${SUBS[e.g][e.s]}</span>` : ''}</div>
     <div class="cue">${esc(e.c)}</div>
-    <details><summary>Подробная техника (англ., из базы)</summary><ol>${e.st.map(s => `<li>${esc(s)}</li>`).join('')}</ol></details>
+    ${e.vars ? `<p class="note" style="margin:6px 0">Варианты: ${e.vars.map(esc).join(', ')}. Это то же упражнение, меняется только хват или постановка.</p>` : ''}
+    ${e.hide && e.of && BY_ID[e.of] ? `<p class="note" style="margin:6px 0">Это вариант упражнения «${esc(BY_ID[e.of].n)}».</p>` : ''}
+    <details ${e.ru ? 'open' : ''}><summary>${e.ru ? 'Техника по шагам' : 'Подробная техника (англ., из базы)'}</summary><ol>${e.st.map(s => `<li>${esc(s)}</li>`).join('')}</ol></details>
     <div class="row wrap" style="margin:10px 0">
       <a class="btn" href="${yt}" target="_blank" rel="noopener" style="text-decoration:none">▶ Видео на YouTube</a>
       ${it ? '' : `<button class="btn acc" id="xAdd">＋ В программу</button>`}
