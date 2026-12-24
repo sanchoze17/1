@@ -3,7 +3,7 @@
 const DB = window.EX_DB;
 const BY_ID = Object.fromEntries(DB.map(e => [e.id, e]));
 const KEY = 'gymapp.v1';
-const APP_VER = '17';
+const APP_VER = '18';
 const APP_DATE = '24.12.2026';
 
 const GROUPS = {chest:'Грудь', back:'Спина', shoulders:'Плечи', traps:'Трапеции', biceps:'Бицепс', triceps:'Трицепс',
@@ -51,7 +51,7 @@ const prog = () => S.programs.find(p => p.id === S.active) || S.programs[0];
 /* ---------- helpers ---------- */
 function pic(e, cls){
   if (!e) return '';
-  return `<div class="ani ${cls}${e.photo ? " ph" : ""}"><img class="a" loading="lazy" src="img/${e.img[0]}" alt=""><img class="b" loading="lazy" src="img/${e.img[1]}" alt="">${cls==='big' && e.sim ? `<span class="sim">${e.photo ? 'фото похожего тренажёра' : 'картинка похожего упражнения'}</span>` : ''}</div>`;
+  return `<div class="ani ${cls}${e.photo ? " ph" : ""}"><img class="a" loading="lazy" src="img/${e.img[0]}" alt=""><img class="b" loading="lazy" src="img/${e.img[1]}" alt="">${cls==='big' && (e.sim || e.schema) ? `<span class="sim">${e.schema ? 'схема тренажёра' : e.photo ? 'фото похожего тренажёра' : 'картинка похожего упражнения'}</span>` : ''}</div>`;
 }
 function exName(it){ return it.name || (BY_ID[it.ex] && BY_ID[it.ex].n) || '?'; }
 function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('on'), 1800); }
@@ -460,7 +460,7 @@ function renderMore(){
   <div class="card"><p class="note" style="margin-top:0">Версия <b>${APP_VER}</b> от ${APP_DATE}. Если видишь номер меньше или старые упражнения, нажми кнопку ниже. Твои программы, веса и питание сохранятся.</p>
     <button class="btn block" id="hardUpd">Обновить приложение</button></div>
   <div class="h2">О базе упражнений</div>
-  <div class="card"><p class="note">${DB.length} упражнений. Рисунки и описания - проект Everkinetic (everkinetic.com, автор Greg Priday, открытые данные на GitHub: everkinetic/data), лицензия CC BY-SA 4.0. Русские названия и подсказки по технике - перевод и сокращение для этого приложения. Где у упражнения нет своего рисунка, стоит рисунок похожего движения с пометкой. Фото тренажёров и упражнений - Free Exercise DB (github.com/yuhonas/free-exercise-db), общественное достояние.</p><p class="note">Калорийность продуктов - средние значения по справочникам (USDA и таблицы калорийности), для готовых блюд и оценок ИИ - примерно.</p></div>`;
+  <div class="card"><p class="note">${DB.length} упражнений. Рисунки и описания - проект Everkinetic (everkinetic.com, автор Greg Priday, открытые данные на GitHub: everkinetic/data), лицензия CC BY-SA 4.0. Русские названия и подсказки по технике - перевод и сокращение для этого приложения. Где у упражнения нет своего рисунка, стоит рисунок похожего движения с пометкой. Фото тренажёров и упражнений - Free Exercise DB (github.com/yuhonas/free-exercise-db), общественное достояние. Схемы тренажёров с пометкой «схема» нарисованы для этого приложения.</p><p class="note">Калорийность продуктов - средние значения по справочникам (USDA и таблицы калорийности), для готовых блюд и оценок ИИ - примерно.</p></div>`;
   document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => { S.active = b.dataset.act; S.day = 0; save(); renderMore(); toast('Программа активна'); });
   $('#hardUpd').onclick = async () => {
     toast('Обновляю…');
