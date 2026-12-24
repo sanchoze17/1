@@ -3,6 +3,8 @@
 const DB = window.EX_DB;
 const BY_ID = Object.fromEntries(DB.map(e => [e.id, e]));
 const KEY = 'gymapp.v1';
+const APP_VER = '16';
+const APP_DATE = '24.12.2026';
 
 const GROUPS = {chest:'Грудь', back:'Спина', shoulders:'Плечи', traps:'Трапеции', biceps:'Бицепс', triceps:'Трицепс',
   quads:'Квадрицепс', hams:'Бицепс бедра', glutes:'Ягодицы', calves:'Икры', abs:'Пресс', lowback:'Поясница', forearms:'Предплечья', neck:'Шея', mobility:'Разминка'};
@@ -49,7 +51,7 @@ const prog = () => S.programs.find(p => p.id === S.active) || S.programs[0];
 /* ---------- helpers ---------- */
 function pic(e, cls){
   if (!e) return '';
-  return `<div class="ani ${cls}"><img class="a" loading="lazy" src="img/${e.img[0]}" alt=""><img class="b" loading="lazy" src="img/${e.img[1]}" alt="">${cls==='big' && e.sim ? '<span class="sim">картинка похожего упражнения</span>' : ''}</div>`;
+  return `<div class="ani ${cls}${e.photo ? " ph" : ""}"><img class="a" loading="lazy" src="img/${e.img[0]}" alt=""><img class="b" loading="lazy" src="img/${e.img[1]}" alt="">${cls==='big' && e.sim ? `<span class="sim">${e.photo ? 'фото похожего тренажёра' : 'картинка похожего упражнения'}</span>` : ''}</div>`;
 }
 function exName(it){ return it.name || (BY_ID[it.ex] && BY_ID[it.ex].n) || '?'; }
 function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('on'), 1800); }
@@ -207,17 +209,21 @@ function renderBase(){
   document.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { baseE = b.dataset.e; renderBase(); });
   drawBaseList();
 }
+const EQ_ORDER = ['machine','smith','cable','barbell','dumbbell','plate','band','body','ball'];
+function subIdx(e){ const k = SUBS[e.g] ? Object.keys(SUBS[e.g]) : []; const i = k.indexOf(e.s); return i < 0 ? 99 : i; }
 function drawBaseList(){
   const q = baseQ.trim().toLowerCase();
   const words = q.split(/\s+/).filter(Boolean);
   const order = Object.keys(GROUPS);
   const list = DB.filter(e => !e.hide && (!baseG || e.g === baseG) && (!baseE || e.e === baseE) &&
     words.every(w => (e.n + ' ' + e.en + ' ' + GROUPS[e.g] + ' ' + EQ[e.e]).toLowerCase().includes(w)))
-    .sort((a,b) => order.indexOf(a.g) - order.indexOf(b.g) || (a.gen === b.gen ? 0 : a.gen ? -1 : 1) || a.id.localeCompare(b.id));
-  let h = `<div class="muted small" style="margin:2px 2px 8px">Найдено: ${list.length}</div>`;
-  let lastG = null;
+    .sort((a,b) => order.indexOf(a.g) - order.indexOf(b.g) || subIdx(a) - subIdx(b) || EQ_ORDER.indexOf(a.e) - EQ_ORDER.indexOf(b.e) || (a.photo === b.photo ? 0 : a.photo ? -1 : 1) || a.n.localeCompare(b.n, 'ru'));
+  let h = `<div class="muted small" style="margin:2px 2px 8px">Найдено: ${list.length} · версия ${APP_VER}</div>`;
+  let lastG = null, lastS = null;
   for (const e of list){
     if (!baseG && e.g !== lastG && !q){ h += `<div class="list-sep">${GROUPS[e.g]}</div>`; lastG = e.g; }
+    const sk = e.g + '/' + e.s;
+    if (baseG && !q && SUBS[e.g] && SUBS[e.g][e.s] && sk !== lastS){ h += `<div class="list-sep">${SUBS[e.g][e.s]}</div>`; lastS = sk; }
     h += `<div class="ex" data-id="${e.id}">${pic(e,'th')}<div class="ex-main"><div class="ex-name">${esc(e.n)}</div>
       <div class="ex-sub">${GROUPS[e.g]} · ${EQ[e.e]}${e.m==='compound' ? ' · базовое' : ''}${e.vars ? ' · вариантов: ' + (e.vars.length + 1) : ''}</div></div>
       <button class="icon-btn add" data-add="${e.id}" aria-label="Добавить">＋</button></div>`;
@@ -262,6 +268,7 @@ function openExercise(id, ctx){
     <details ${e.ru ? 'open' : ''}><summary>${e.ru ? 'Техника по шагам' : 'Подробная техника (англ., из базы)'}</summary><ol>${e.st.map(s => `<li>${esc(s)}</li>`).join('')}</ol></details>
     <div class="row wrap" style="margin:10px 0">
       <a class="btn" href="${yt}" target="_blank" rel="noopener" style="text-decoration:none">▶ Видео на YouTube</a>
+      <a class="btn" href="${'https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(e.en + (['machine','smith'].includes(e.e) ? ' gym machine' : ' exercise'))}" target="_blank" rel="noopener" style="text-decoration:none">📷 ${['machine','smith','cable'].includes(e.e) ? 'Как выглядит тренажёр' : 'Фото упражнения'}</a>
       ${it ? '' : `<button class="btn acc" id="xAdd">＋ В программу</button>`}
     </div>
     <div class="h2" id="altHead">Чем заменить${it ? '' : ''}</div>
@@ -449,9 +456,18 @@ function renderMore(){
     <div class="row"><button class="btn block" id="exp">Скопировать копию</button><button class="btn block" id="imp">Восстановить</button></div></div>
   <div class="h2">Как поставить на экран «Домой»</div>
   <div class="card"><p class="note">Открой в Safari → кнопка «Поделиться» → «На экран „Домой“». Приложение откроется на весь экран, без адресной строки.</p></div>
+  <div class="h2">Версия приложения</div>
+  <div class="card"><p class="note" style="margin-top:0">Версия <b>${APP_VER}</b> от ${APP_DATE}. Если видишь номер меньше или старые упражнения, нажми кнопку ниже. Твои программы, веса и питание сохранятся.</p>
+    <button class="btn block" id="hardUpd">Обновить приложение</button></div>
   <div class="h2">О базе упражнений</div>
-  <div class="card"><p class="note">${DB.length} упражнений. Рисунки и описания - проект Everkinetic (everkinetic.com, автор Greg Priday, открытые данные на GitHub: everkinetic/data), лицензия CC BY-SA 4.0. Русские названия и подсказки по технике - перевод и сокращение для этого приложения. Где у упражнения нет своего рисунка, стоит рисунок похожего движения с пометкой.</p><p class="note">Калорийность продуктов - средние значения по справочникам (USDA и таблицы калорийности), для готовых блюд и оценок ИИ - примерно.</p></div>`;
+  <div class="card"><p class="note">${DB.length} упражнений. Рисунки и описания - проект Everkinetic (everkinetic.com, автор Greg Priday, открытые данные на GitHub: everkinetic/data), лицензия CC BY-SA 4.0. Русские названия и подсказки по технике - перевод и сокращение для этого приложения. Где у упражнения нет своего рисунка, стоит рисунок похожего движения с пометкой. Фото тренажёров и упражнений - Free Exercise DB (github.com/yuhonas/free-exercise-db), общественное достояние.</p><p class="note">Калорийность продуктов - средние значения по справочникам (USDA и таблицы калорийности), для готовых блюд и оценок ИИ - примерно.</p></div>`;
   document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => { S.active = b.dataset.act; S.day = 0; save(); renderMore(); toast('Программа активна'); });
+  $('#hardUpd').onclick = async () => {
+    toast('Обновляю…');
+    try { if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); } catch(e) {}
+    try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); } catch(e) {}
+    location.replace(location.pathname + '?r=' + Date.now());
+  };
   $('#restore').onclick = () => { const p = programFromDefault(); S.programs.push(p); S.active = p.id; S.day = 0; save(); toast('Программа из таблицы добавлена'); renderMore(); };
   $('#exp').onclick = async () => {
     const txt = JSON.stringify(S);

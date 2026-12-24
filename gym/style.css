@@ -117,3 +117,6 @@ a.btn{color:var(--text)}
 .row > .field{min-width:0}
 .field input,.field select,.field textarea{width:100%;min-width:0;box-sizing:border-box}
 .field input[type=date]{-webkit-appearance:none;appearance:none;min-height:44px}
+.ani.th.ph img{object-fit:cover;padding:0}
+.ani.big.ph{background:#000}
+.ani.big.ph img{padding:0}

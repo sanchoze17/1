@@ -1,5 +1,5 @@
-const V = 'gym-v15';
-const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'exdb.js', 'exdb-extra.js', 'exdb-more.js', 'program-default.js', 'foods.js', 'nutrition.js', 'manifest.webmanifest', 'icons/apple-touch-icon.png'];
+const V = 'gym-v16';
+const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'exdb.js', 'exdb-extra.js', 'exdb-more.js', 'exdb-photo.js', 'program-default.js', 'foods.js', 'nutrition.js', 'manifest.webmanifest', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
