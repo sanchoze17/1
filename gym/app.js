@@ -3,7 +3,7 @@
 const DB = window.EX_DB;
 const BY_ID = Object.fromEntries(DB.map(e => [e.id, e]));
 const KEY = 'gymapp.v1';
-const APP_VER = '16';
+const APP_VER = '17';
 const APP_DATE = '24.12.2026';
 
 const GROUPS = {chest:'Грудь', back:'Спина', shoulders:'Плечи', traps:'Трапеции', biceps:'Бицепс', triceps:'Трицепс',

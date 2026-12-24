@@ -637,9 +637,618 @@ const ADD = [
 "sim": false,
 "ru": true,
 "gen": true
+},
+{
+"id": "mc01",
+"n": "Жим на плечи в рычажном тренажёре вверх-вперёд (Хаммер Incline Shoulder)",
+"en": "Iso-Lateral Incline Shoulder Press",
+"g": "shoulders",
+"s": "press",
+"e": "machine",
+"m": "compound",
+"img": null,
+"from": "0003",
+"c": "Рукояти идут вверх и чуть вперёд, каждая рука отдельно.",
+"st": [
+"Сядь, рукояти у плеч.",
+"Выжми вверх-вперёд.",
+"Опусти."
+],
+"sim": true,
+"ru": true,
+"gen": true
+},
+{
+"id": "mc02",
+"n": "Жим на плечи в блочном тренажёре с раздельными рукоятками",
+"en": "Selectorized Iso Shoulder Press",
+"g": "shoulders",
+"s": "press",
+"e": "machine",
+"m": "compound",
+"img": null,
+"from": "0003",
+"c": "Блочный тренажёр, руки работают отдельно.",
+"st": [
+"Выставь вес, сядь.",
+"Выжми рукояти вверх.",
+"Опусти."
+],
+"sim": true,
+"ru": true,
+"gen": true
+},
+{
+"id": "mc03",
+"n": "Махи в стороны в рычажном тренажёре сидя",
+"en": "Plate Loaded Lateral Raise Machine",
+"g": "shoulders",
+"s": "lateral",
+"e": "machine",
+"m": "isolation",
+"img": null,
+"from": "n031",
+"c": "Рычаги с блинами, подушки у локтей.",
+"st": [
+"Сядь, локти под подушками.",
+"Подними локти в стороны.",
+"Опусти."
+],
+"sim": true,
+"ru": true,
+"gen": true
+},
+{
+"id": "mc04",
+"n": "Тяга к подбородку в тренажёре",
+"en": "Upright Row Machine",
+"g": "shoulders",
+"s": "upright",
+"e": "machine",
+"m": "isolation",
+"img": null,
+"from": "0014",
+"c": "Рукояти идут вверх вдоль корпуса.",
+"st": [
+"Встань к тренажёру, возьмись за рукояти.",
+"Тяни вверх, локти выше кистей.",
+"Опусти."
+],
+"sim": true,
+"ru": true,
+"gen": true
+},
+{
+"id": "mc05",
+"n": "Разведение на заднюю дельту в рычажном тренажёре",
+"en": "Plate Loaded Reverse Fly",
+"g": "shoulders",
+"s": "rear",
+"e": "machine",
+"m": "isolation",
+"img": null,
+"from": "n034",
+"c": "Грудь на упоре, руки почти прямые.",
+"st": [
+"Сядь, грудь на упор.",
+"Разведи руки назад.",
+"Верни."
+],
+"sim": true,
+"ru": true,
+"gen": true
+},
+{
+"id": "mc06",
+"n": "Жим на плечи в Смите стоя",
+"en": "Standing Smith Shoulder Press",
+"g": "shoulders",
+"s": "press",
+"e": "smith",
+"m": "compound",
+"img": null,
+"from": "n038",
+"c": "Гриф у верха груди, корпус прямой.",
+"st": [
+"Встань под гриф.",
+"Выжми вверх.",
+"Опусти к груди."
+],
+"sim": true,
+"ru": true,
+"gen": true
+},
+{
+"id": "mc10",
+"n": "Сгибания в рычажном тренажёре Скотта",
+"en": "Plate Loaded Preacher Curl Machine",
+"g": "biceps",
+"s": "preacher",
+"e": "machine",
+"m": "isolation",
+"img": null,
+"from": "0236",
+"c": "Руки на подушке, рычаг с блинами.",
+"st": [
+"Сядь, руки на подушку.",
+"Согни руки.",
+"Опусти медленно."
+],
+"sim": true,
+"ru": true,
+"gen": true
+},
+{
+"id": "mc11",
+"n": "Сгибания в тренажёре с независимыми рычагами",
+"en": "Unilateral Biceps Curl Machine",
+"g": "biceps",
+"s": "curl",
+"e": "machine",
+"m": "isolation",
+"img": null,
+"from": "0253",
+"c": "Каждая рука работает отдельно.",
+"st": [
+"Сядь, локти на подушку.",
+"Согни руки.",
+"Опусти."
+],
+"sim": true,
+"ru": true,
+"gen": true
+},
+{
+"id": "mc12",
+"n": "Сгибания на тренажёре Скотта стоя",
+"en": "Standing Preacher Curl Machine",
+"g": "biceps",
+"s": "preacher",
+"e": "machine",
+"m": "isolation",
+"img": null,
+"from": "0236",
+"c": "Стоишь, плечи лежат на подушке.",
+"st": [
+"Встань, руки на подушку.",
+"Согни руки.",
+"Опусти."
+],
+"sim": true,
+"ru": true,
+"gen": true
+},
+{
+"id": "mc13",
+"n": "Молотки в тренажёре",
+"en": "Hammer Curl Machine",
+"g": "biceps",
+"s": "hammer",
+"e": "machine",
+"m": "isolation",
+"img": null,
+"from": "0253",
+"c": "Параллельные рукояти, хват молот.",
+"st": [
+"Сядь, локти на подушку.",
+"Согни руки хватом молот.",
+"Опусти."
+],
+"sim": true,
+"ru": true,
+"gen": true
+},
+{
+"id": "mc20",
+"n": "Разгибания в рычажном тренажёре сидя на трицепс",
+"en": "Plate Loaded Triceps Extension",
+"g": "triceps",
+"s": "pushdown",
+"e": "machine",
+"m": "isolation",
+"img": null,
+"from": "0210",
+"c": "Локти на подушке, рычаг с блинами.",
+"st": [
+"Сядь, локти на подушку.",
+"Разогни руки.",
+"Верни."
+],
+"sim": true,
+"ru": true,
+"gen": true
+},
+{
+"id": "mc21",
+"n": "Жим вниз на трицепс в тренажёре сидя",
+"en": "Seated Triceps Press Machine",
+"g": "triceps",
+"s": "dip",
+"e": "machine",
+"m": "compound",
+"img": null,
+"from": "0171",
+"c": "Рукояти по бокам, спина на спинке.",
+"st": [
+"Сядь, возьмись за рукояти.",
+"Выжми вниз до прямых рук.",
+"Верни."
+],
+"sim": true,
+"ru": true,
+"gen": true
+},
+{
+"id": "mc22",
+"n": "Отжимания в рычажном тренажёре на трицепс (Хаммер Dip)",
+"en": "Plate Loaded Dip Machine",
+"g": "triceps",
+"s": "dip",
+"e": "machine",
+"m": "compound",
+"img": null,
+"from": "0171",
+"c": "Рычаги с блинами, корпус вертикально.",
+"st": [
+"Сядь, возьмись за рукояти.",
+"Выжми вниз.",
+"Верни."
+],
+"sim": true,
+"ru": true,
+"gen": true
+},
+{
+"id": "mc23",
+"n": "Разгибание одной рукой в тренажёре",
+"en": "Single Arm Triceps Extension Machine",
+"g": "triceps",
+"s": "pushdown",
+"e": "machine",
+"m": "isolation",
+"img": null,
+"from": "0210",
+"c": "Одна рука, локоть на подушке.",
+"st": [
+"Сядь, локоть на подушку.",
+"Разогни руку.",
+"Верни."
+],
+"sim": true,
+"ru": true,
+"gen": true
+},
+{
+"id": "mc24",
+"n": "Французский жим в тренажёре лёжа",
+"en": "Lying Triceps Extension Machine",
+"g": "triceps",
+"s": "lying",
+"e": "machine",
+"m": "isolation",
+"img": null,
+"from": "0183",
+"c": "Лёжа, рукоять за головой.",
+"st": [
+"Ляг, возьмись за рукоять.",
+"Разогни руки вверх.",
+"Верни."
+],
+"sim": true,
+"ru": true,
+"gen": true
+},
+{
+"id": "mc30",
+"n": "Скандинавские сгибания на скамье-тренажёре",
+"en": "Nordic Hamstring Curl Bench",
+"g": "hams",
+"s": "curl",
+"e": "machine",
+"m": "isolation",
+"img": null,
+"from": "n077",
+"c": "Пятки зафиксированы, опускаешься вперёд медленно.",
+"st": [
+"Встань коленями на подушку, пятки под валик.",
+"Медленно опустись вперёд.",
+"Вернись."
+],
+"sim": true,
+"ru": true,
+"gen": true
+},
+{
+"id": "mc31",
+"n": "Сгибание ноги стоя в рычажном тренажёре",
+"en": "Plate Loaded Standing Leg Curl",
+"g": "hams",
+"s": "curl",
+"e": "machine",
+"m": "isolation",
+"img": null,
+"from": "0120",
+"c": "Одна нога, рычаг с блинами.",
+"st": [
+"Встань, валик за голенью.",
+"Согни ногу.",
+"Опусти."
+],
+"sim": true,
+"ru": true,
+"gen": true
+},
+{
+"id": "mc32",
+"n": "Сгибание ног лёжа под углом в тренажёре",
+"en": "Angled Lying Leg Curl",
+"g": "hams",
+"s": "curl",
+"e": "machine",
+"m": "isolation",
+"img": null,
+"from": "0117",
+"c": "Скамья с изгибом, таз выше.",
+"st": [
+"Ляг, валик над пятками.",
+"Согни ноги.",
+"Опусти."
+],
+"sim": true,
+"ru": true,
+"gen": true
+},
+{
+"id": "mc33",
+"n": "Гиперэкстензия 45° с акцентом на бицепс бедра",
+"en": "Hamstring Focused 45° Back Extension",
+"g": "hams",
+"s": "hinge",
+"e": "machine",
+"m": "isolation",
+"img": [
+"fx/Hyperextensions_Back_Extensions_0.jpg",
+"fx/Hyperextensions_Back_Extensions_1.jpg"
+],
+"from": null,
+"c": "Спина прямая, движение от таза.",
+"st": [
+"Ляг в тренажёр 45°.",
+"Опустись, отводя таз.",
+"Поднимись, спина прямая."
+],
+"sim": false,
+"ru": true,
+"gen": true
+},
+{
+"id": "mc40",
+"n": "Хип-траст в рычажном тренажёре (Glute Drive)",
+"en": "Glute Drive Machine",
+"g": "glutes",
+"s": "bridge",
+"e": "machine",
+"m": "compound",
+"img": null,
+"from": "n082",
+"c": "Сидя, ремень или рычаг на тазу.",
+"st": [
+"Сядь, рычаг на тазу.",
+"Подними таз вверх.",
+"Опусти."
+],
+"sim": true,
+"ru": true,
+"gen": true
+},
+{
+"id": "mc41",
+"n": "Отведение ноги назад в рычажном тренажёре стоя",
+"en": "Plate Loaded Glute Kickback",
+"g": "glutes",
+"s": "bridge",
+"e": "machine",
+"m": "isolation",
+"img": null,
+"from": "n085",
+"c": "Грудь на упоре, стопа на платформе рычага.",
+"st": [
+"Встань грудью на упор.",
+"Толкни платформу ногой назад.",
+"Верни."
+],
+"sim": true,
+"ru": true,
+"gen": true
+},
+{
+"id": "mc42",
+"n": "Хип-траст в тренажёре с поясом",
+"en": "Hip Thrust Machine with Belt",
+"g": "glutes",
+"s": "bridge",
+"e": "machine",
+"m": "compound",
+"img": null,
+"from": "n082",
+"c": "Пояс через таз, вес на штифте или блинах.",
+"st": [
+"Упрись спиной в подушку, пояс на тазу.",
+"Подними таз.",
+"Опусти."
+],
+"sim": true,
+"ru": true,
+"gen": true
+},
+{
+"id": "mc50",
+"n": "Подъём на носки сидя в рычажном тренажёре",
+"en": "Plate Loaded Seated Calf Raise",
+"g": "calves",
+"s": "seated",
+"e": "machine",
+"m": "isolation",
+"img": null,
+"from": "0279",
+"c": "Подушка на коленях, рычаг с блинами.",
+"st": [
+"Сядь, подушка на коленях.",
+"Поднимись на носки.",
+"Опустись."
+],
+"sim": true,
+"ru": true,
+"gen": true
+},
+{
+"id": "mc51",
+"n": "Подъём на носки стоя в рычажном тренажёре",
+"en": "Plate Loaded Standing Calf Raise",
+"g": "calves",
+"s": "standing",
+"e": "machine",
+"m": "isolation",
+"img": null,
+"from": "0282",
+"c": "Рычаг на плечах.",
+"st": [
+"Встань под рычаг носками на платформу.",
+"Поднимись на носки.",
+"Опустись."
+],
+"sim": true,
+"ru": true,
+"gen": true
+},
+{
+"id": "mc52",
+"n": "Подъём носков в тренажёре для голени",
+"en": "Tibialis Machine",
+"g": "calves",
+"s": "standing",
+"e": "machine",
+"m": "isolation",
+"img": null,
+"from": "0270",
+"c": "Передняя мышца голени.",
+"st": [
+"Сядь, стопы под валик.",
+"Подними носки к себе.",
+"Опусти."
+],
+"sim": true,
+"ru": true,
+"gen": true
+},
+{
+"id": "mc60",
+"n": "Скручивания в рычажном тренажёре",
+"en": "Plate Loaded Ab Crunch",
+"g": "abs",
+"s": "main",
+"e": "machine",
+"m": "isolation",
+"img": null,
+"from": "n095",
+"c": "Рычаг с блинами, скручиваешься вниз.",
+"st": [
+"Сядь, возьмись за рукояти.",
+"Скрутись вниз.",
+"Верни."
+],
+"sim": true,
+"ru": true,
+"gen": true
+},
+{
+"id": "mc61",
+"n": "Тренажёр «Ab Coaster»",
+"en": "Ab Coaster",
+"g": "abs",
+"s": "main",
+"e": "machine",
+"m": "isolation",
+"img": null,
+"from": "0287",
+"c": "Колени на каретке, тянешь их вверх по дуге.",
+"st": [
+"Встань коленями на каретку.",
+"Подтяни колени вверх.",
+"Опусти."
+],
+"sim": true,
+"ru": true,
+"gen": true
+},
+{
+"id": "mc70",
+"n": "Разгибание спины в рычажном тренажёре",
+"en": "Plate Loaded Back Extension",
+"g": "lowback",
+"s": "main",
+"e": "machine",
+"m": "isolation",
+"img": null,
+"from": "n106",
+"c": "Сидя, рычаг за спиной.",
+"st": [
+"Сядь, спина на подушке.",
+"Разогни спину.",
+"Верни."
+],
+"sim": true,
+"ru": true,
+"gen": true
+},
+{
+"id": "mc80",
+"n": "Шраги в рычажном тренажёре (Хаммер)",
+"en": "Leverage Shrug",
+"g": "traps",
+"s": "main",
+"e": "machine",
+"m": "isolation",
+"img": [
+"fx/Leverage_Shrug_0.jpg",
+"fx/Leverage_Shrug_1.jpg"
+],
+"from": null,
+"c": "Рычаги с блинами, руки вдоль тела.",
+"st": [
+"Встань между рукоятями.",
+"Подними плечи вверх.",
+"Опусти."
+],
+"sim": false,
+"ru": true,
+"gen": true
+},
+{
+"id": "mc90",
+"n": "Сгибание запястий в тренажёре",
+"en": "Wrist Curl Machine",
+"g": "forearms",
+"s": "main",
+"e": "machine",
+"m": "isolation",
+"img": null,
+"from": "0241",
+"c": "Предплечья на подушке.",
+"st": [
+"Сядь, предплечья на подушку.",
+"Согни запястья.",
+"Верни."
+],
+"sim": true,
+"ru": true,
+"gen": true
 }
 ];
-const SIMPHOTO = {"bk20": ["fx/Leverage_Iso_Row_0.jpg", "fx/Leverage_Iso_Row_1.jpg"], "bk21": ["fx/Leverage_Iso_Row_0.jpg", "fx/Leverage_Iso_Row_1.jpg"], "n013": ["fx/Leverage_Iso_Row_0.jpg", "fx/Leverage_Iso_Row_1.jpg"], "bk24": ["fx/Leverage_Iso_Row_0.jpg", "fx/Leverage_Iso_Row_1.jpg"], "bk22": ["fx/Lying_T-Bar_Row_0.jpg", "fx/Lying_T-Bar_Row_1.jpg"], "bk01": ["fx/Leverage_High_Row_0.jpg", "fx/Leverage_High_Row_1.jpg"], "ph03": ["fx/Leverage_High_Row_0.jpg", "fx/Leverage_High_Row_1.jpg"], "n002": ["fx/Leverage_High_Row_0.jpg", "fx/Leverage_High_Row_1.jpg"], "bk10": ["fx/Leverage_High_Row_0.jpg", "fx/Leverage_High_Row_1.jpg"], "bk03": ["fx/Full_Range-Of-Motion_Lat_Pulldown_0.jpg", "fx/Full_Range-Of-Motion_Lat_Pulldown_1.jpg"], "bk23": ["fx/Seated_Cable_Rows_0.jpg", "fx/Seated_Cable_Rows_1.jpg"], "bk37": ["fx/T-Bar_Row_with_Handle_0.jpg", "fx/T-Bar_Row_with_Handle_1.jpg"], "0029": ["fx/T-Bar_Row_with_Handle_0.jpg", "fx/T-Bar_Row_with_Handle_1.jpg"], "ch02": ["fx/Leverage_Chest_Press_0.jpg", "fx/Leverage_Chest_Press_1.jpg"], "ch03": ["fx/Leverage_Chest_Press_0.jpg", "fx/Leverage_Chest_Press_1.jpg"], "ph10": ["fx/Leverage_Chest_Press_0.jpg", "fx/Leverage_Chest_Press_1.jpg"], "ch30": ["fx/Butterfly_0.jpg", "fx/Butterfly_1.jpg"], "ph11": ["fx/Butterfly_0.jpg", "fx/Butterfly_1.jpg"], "sh08": ["fx/Machine_Shoulder_Military_Press_0.jpg", "fx/Machine_Shoulder_Military_Press_1.jpg"], "sh44": ["fx/Reverse_Machine_Flyes_0.jpg", "fx/Reverse_Machine_Flyes_1.jpg"], "qd01": ["fx/Hack_Squat_0.jpg", "fx/Hack_Squat_1.jpg"], "qd02": ["fx/Hack_Squat_0.jpg", "fx/Hack_Squat_1.jpg"], "qd03": ["fx/Hack_Squat_0.jpg", "fx/Hack_Squat_1.jpg"], "qd04": ["fx/Leg_Press_0.jpg", "fx/Leg_Press_1.jpg"], "qd05": ["fx/Leg_Press_0.jpg", "fx/Leg_Press_1.jpg"], "qd06": ["fx/Leg_Press_0.jpg", "fx/Leg_Press_1.jpg"], "hm01": ["fx/Lying_Leg_Curls_0.jpg", "fx/Lying_Leg_Curls_1.jpg"], "hm06": ["fx/Seated_Leg_Curl_0.jpg", "fx/Seated_Leg_Curl_1.jpg"], "hm02": ["fx/Standing_Leg_Curl_0.jpg", "fx/Standing_Leg_Curl_1.jpg"], "n074": ["fx/Lying_Leg_Curls_0.jpg", "fx/Lying_Leg_Curls_1.jpg"], "ph30": ["fx/Machine_Bicep_Curl_0.jpg", "fx/Machine_Bicep_Curl_1.jpg"], "gl05": ["fx/Thigh_Abductor_0.jpg", "fx/Thigh_Abductor_1.jpg"], "gl08": ["fx/Thigh_Adductor_0.jpg", "fx/Thigh_Adductor_1.jpg"], "n091": ["fx/Donkey_Calf_Raises_0.jpg", "fx/Donkey_Calf_Raises_1.jpg"]};
+const SIMPHOTO = {"mc01": ["fx/Leverage_Shoulder_Press_0.jpg", "fx/Leverage_Shoulder_Press_1.jpg"], "mc02": ["fx/Machine_Shoulder_Military_Press_0.jpg", "fx/Machine_Shoulder_Military_Press_1.jpg"], "mc05": ["fx/Reverse_Machine_Flyes_0.jpg", "fx/Reverse_Machine_Flyes_1.jpg"], "mc04": ["fx/Smith_Machine_Upright_Row_0.jpg", "fx/Smith_Machine_Upright_Row_1.jpg"], "mc10": ["fx/Machine_Preacher_Curls_0.jpg", "fx/Machine_Preacher_Curls_1.jpg"], "mc11": ["fx/Machine_Bicep_Curl_0.jpg", "fx/Machine_Bicep_Curl_1.jpg"], "mc12": ["fx/Machine_Preacher_Curls_0.jpg", "fx/Machine_Preacher_Curls_1.jpg"], "mc13": ["fx/Machine_Bicep_Curl_0.jpg", "fx/Machine_Bicep_Curl_1.jpg"], "mc20": ["fx/Machine_Triceps_Extension_0.jpg", "fx/Machine_Triceps_Extension_1.jpg"], "mc21": ["fx/Dip_Machine_0.jpg", "fx/Dip_Machine_1.jpg"], "mc22": ["fx/Dip_Machine_0.jpg", "fx/Dip_Machine_1.jpg"], "mc23": ["fx/Machine_Triceps_Extension_0.jpg", "fx/Machine_Triceps_Extension_1.jpg"], "mc30": ["fx/Natural_Glute_Ham_Raise_0.jpg", "fx/Natural_Glute_Ham_Raise_1.jpg"], "mc31": ["fx/Standing_Leg_Curl_0.jpg", "fx/Standing_Leg_Curl_1.jpg"], "mc32": ["fx/Lying_Leg_Curls_0.jpg", "fx/Lying_Leg_Curls_1.jpg"], "mc40": ["fx/Barbell_Hip_Thrust_0.jpg", "fx/Barbell_Hip_Thrust_1.jpg"], "mc41": ["fx/Glute_Kickback_0.jpg", "fx/Glute_Kickback_1.jpg"], "mc42": ["fx/Barbell_Hip_Thrust_0.jpg", "fx/Barbell_Hip_Thrust_1.jpg"], "mc50": ["fx/Seated_Calf_Raise_0.jpg", "fx/Seated_Calf_Raise_1.jpg"], "mc51": ["fx/Standing_Calf_Raises_0.jpg", "fx/Standing_Calf_Raises_1.jpg"], "mc60": ["fx/Ab_Crunch_Machine_0.jpg", "fx/Ab_Crunch_Machine_1.jpg"], "mc70": ["fx/Hyperextensions_Back_Extensions_0.jpg", "fx/Hyperextensions_Back_Extensions_1.jpg"], "mc06": ["fx/Smith_Machine_Overhead_Shoulder_Press_0.jpg", "fx/Smith_Machine_Overhead_Shoulder_Press_1.jpg"], "bk20": ["fx/Leverage_Iso_Row_0.jpg", "fx/Leverage_Iso_Row_1.jpg"], "bk21": ["fx/Leverage_Iso_Row_0.jpg", "fx/Leverage_Iso_Row_1.jpg"], "n013": ["fx/Leverage_Iso_Row_0.jpg", "fx/Leverage_Iso_Row_1.jpg"], "bk24": ["fx/Leverage_Iso_Row_0.jpg", "fx/Leverage_Iso_Row_1.jpg"], "bk22": ["fx/Lying_T-Bar_Row_0.jpg", "fx/Lying_T-Bar_Row_1.jpg"], "bk01": ["fx/Leverage_High_Row_0.jpg", "fx/Leverage_High_Row_1.jpg"], "ph03": ["fx/Leverage_High_Row_0.jpg", "fx/Leverage_High_Row_1.jpg"], "n002": ["fx/Leverage_High_Row_0.jpg", "fx/Leverage_High_Row_1.jpg"], "bk10": ["fx/Leverage_High_Row_0.jpg", "fx/Leverage_High_Row_1.jpg"], "bk03": ["fx/Full_Range-Of-Motion_Lat_Pulldown_0.jpg", "fx/Full_Range-Of-Motion_Lat_Pulldown_1.jpg"], "bk23": ["fx/Seated_Cable_Rows_0.jpg", "fx/Seated_Cable_Rows_1.jpg"], "bk37": ["fx/T-Bar_Row_with_Handle_0.jpg", "fx/T-Bar_Row_with_Handle_1.jpg"], "0029": ["fx/T-Bar_Row_with_Handle_0.jpg", "fx/T-Bar_Row_with_Handle_1.jpg"], "ch02": ["fx/Leverage_Chest_Press_0.jpg", "fx/Leverage_Chest_Press_1.jpg"], "ch03": ["fx/Leverage_Chest_Press_0.jpg", "fx/Leverage_Chest_Press_1.jpg"], "ph10": ["fx/Leverage_Chest_Press_0.jpg", "fx/Leverage_Chest_Press_1.jpg"], "ch30": ["fx/Butterfly_0.jpg", "fx/Butterfly_1.jpg"], "ph11": ["fx/Butterfly_0.jpg", "fx/Butterfly_1.jpg"], "sh08": ["fx/Machine_Shoulder_Military_Press_0.jpg", "fx/Machine_Shoulder_Military_Press_1.jpg"], "sh44": ["fx/Reverse_Machine_Flyes_0.jpg", "fx/Reverse_Machine_Flyes_1.jpg"], "qd01": ["fx/Hack_Squat_0.jpg", "fx/Hack_Squat_1.jpg"], "qd02": ["fx/Hack_Squat_0.jpg", "fx/Hack_Squat_1.jpg"], "qd03": ["fx/Hack_Squat_0.jpg", "fx/Hack_Squat_1.jpg"], "qd04": ["fx/Leg_Press_0.jpg", "fx/Leg_Press_1.jpg"], "qd05": ["fx/Leg_Press_0.jpg", "fx/Leg_Press_1.jpg"], "qd06": ["fx/Leg_Press_0.jpg", "fx/Leg_Press_1.jpg"], "hm01": ["fx/Lying_Leg_Curls_0.jpg", "fx/Lying_Leg_Curls_1.jpg"], "hm06": ["fx/Seated_Leg_Curl_0.jpg", "fx/Seated_Leg_Curl_1.jpg"], "hm02": ["fx/Standing_Leg_Curl_0.jpg", "fx/Standing_Leg_Curl_1.jpg"], "n074": ["fx/Lying_Leg_Curls_0.jpg", "fx/Lying_Leg_Curls_1.jpg"], "ph30": ["fx/Machine_Bicep_Curl_0.jpg", "fx/Machine_Bicep_Curl_1.jpg"], "gl05": ["fx/Thigh_Abductor_0.jpg", "fx/Thigh_Abductor_1.jpg"], "gl08": ["fx/Thigh_Adductor_0.jpg", "fx/Thigh_Adductor_1.jpg"], "n091": ["fx/Donkey_Calf_Raises_0.jpg", "fx/Donkey_Calf_Raises_1.jpg"]};
+// варианты, которые теперь стали отдельными тренажёрами
+const DROPVAR = {'n031':['рычажный (Хаммер)'],'0236':['рычажный (Хаммер)'],'0210':['рычажный (Хаммер)'],'0171':['рычажный (Хаммер)'],'n082':['рычажный (Хаммер)'],'0279':['рычажный (Хаммер)'],'n045':['рычажный (Хаммер)']};
+for (const [id, vs] of Object.entries(DROPVAR)){ const e = BY[id]; if (e && e.vars){ e.vars = e.vars.filter(v => !vs.includes(v)); if (!e.vars.length) delete e.vars; } }
 for (const a of ADD){ if (BY[a.id]) continue; const src = a.from && BY[a.from]; const x = Object.assign({}, a); delete x.from;
   if (!x.img) x.img = src ? src.img : ['0001-relaxation.svg','0001-tension.svg']; else x.photo = true; DB.push(x); BY[x.id] = x; }
 for (const [id, img] of Object.entries(SIMPHOTO)){ const e = BY[id]; if (!e || e.photo || !e.sim) continue; e.img = img; e.sim = true; e.photo = true; }
