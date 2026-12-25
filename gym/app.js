@@ -3,7 +3,7 @@
 const DB = window.EX_DB;
 const BY_ID = Object.fromEntries(DB.map(e => [e.id, e]));
 const KEY = 'gymapp.v1';
-const APP_VER = '19';
+const APP_VER = '20';
 const APP_DATE = '25.12.2026';
 
 const GROUPS = {chest:'Грудь', back:'Спина', shoulders:'Плечи', traps:'Трапеции', biceps:'Бицепс', triceps:'Трицепс',
@@ -77,7 +77,7 @@ setInterval(() => document.body.classList.toggle('pb'), 1100);
 
 /* ---------- router ---------- */
 let tab = 'program';
-document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; render(); window.scrollTo(0,0); }));
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; genPick = null; render(); window.scrollTo(0,0); }));
 function render(){
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   $('#topActions').innerHTML = '';
@@ -194,9 +194,10 @@ function openProgramMenu(){
 }
 
 /* ---------- BASE ---------- */
-let baseQ = '', baseG = '', baseE = '', pickTarget = null;
+let baseQ = '', baseG = '', baseE = '', pickTarget = null, genPick = null;
 function renderBase(){
-  $('#topTitle').textContent = pickTarget ? 'Выбери упражнение' : 'База упражнений';
+  $('#topTitle').textContent = (pickTarget || genPick !== null) ? 'Выбери упражнение' : 'База упражнений';
+  if (genPick !== null) { $('#topActions').innerHTML = `<button class="btn sm" id="cancelPick">Отмена</button>`; $('#cancelPick').onclick = () => { genPick = null; tab = 'gen'; render(); }; }
   if (pickTarget) { $('#topActions').innerHTML = `<button class="btn sm" id="cancelPick">Отмена</button>`; $('#cancelPick').onclick = () => { pickTarget = null; tab = 'program'; render(); }; }
   const gs = Object.keys(GROUPS);
   let h = `<input class="search" id="q" type="search" placeholder="Поиск: жим, бицепс, тренажёр…" value="${esc(baseQ)}">
@@ -234,6 +235,11 @@ function drawBaseList(){
   el.querySelectorAll('[data-add]').forEach(b => b.onclick = () => addToProgram(b.dataset.add));
 }
 function addToProgram(id){
+  if (genPick !== null && S.gen && S.gen.days[genPick]){
+    const d = S.gen.days[genPick], e = BY_ID[id]; const sc = schemeFor(S.genForm, e, false);
+    d.items.push({uid: uid(), ex: id, name:'', mus: GROUPS[e.g], sets: sc[0], rest: sc[1], w: [], slot: [e.g, e.s]});
+    genPick = null; save(); tab = 'gen'; render(); toast('Добавлено в ' + d.title); return;
+  }
   const p = prog();
   if (pickTarget && p.days[pickTarget.day]){
     pushItem(p.days[pickTarget.day], id); const t = p.days[pickTarget.day].title;
@@ -369,7 +375,7 @@ function customSlots(groups, count){
   // big groups first, then take slots round-robin so each chosen group gets its share
   const order = CUSTOM_GROUPS.filter(g => groups.includes(g));
   const lists = order.map(g => GROUP_SLOTS[g].slice()); const out = [];
-  while (out.length < count && lists.some(l => l.length)) for (const l of lists){ if (l.length && out.length < count) out.push(l.shift()); }
+  while (lists.some(l => l.length)) for (const l of lists){ if (l.length) out.push(l.shift()); }
   return out;
 }
 const GOALS = {
@@ -392,7 +398,11 @@ function renderGen(){
       <div class="small" style="margin-bottom:6px"><b>День ${i+1}</b>${(g.custom[i] || []).length ? ' - ' + esc(groupTitle(g.custom[i])) : ' - выбери группы'}</div>
       <div class="chips" style="flex-wrap:wrap">${CUSTOM_GROUPS.map(k => `<button class="chip ${(g.custom[i] || []).includes(k)?'on':''}" data-cday="${i}" data-cg="${k}">${GROUPS[k]}</button>`).join('')}</div></div>`).join('')}
     <p class="note" style="margin:4px 2px">Нажимай на группы, можно выбрать сколько угодно. Упражнения делятся между выбранными группами поровну, базовые идут первыми.</p></div>` : ''}
-  <div class="field"><label>Упражнений за тренировку</label><div class="seg" id="gCount">${[4,5,6,7,8].map(n => `<button data-v="${n}" class="${n===g.count?'on':''}">${n}</button>`).join('')}</div></div>
+  <div class="field"><label>Упражнений за тренировку</label><div class="row" style="gap:8px;align-items:center">
+    <button class="btn" id="gCntMinus" style="min-width:48px">−</button>
+    <input id="gCnt" inputmode="numeric" value="${g.count}" style="width:70px;text-align:center;font-size:18px">
+    <button class="btn" id="gCntPlus" style="min-width:48px">＋</button>
+    <span class="muted small">без лимита, ещё можно добавить в предпросмотре и в программе</span></div></div>
     <div class="field"><label>Цель</label><div class="seg" id="gGoal">${Object.entries(GOALS).map(([k,v]) => `<button data-v="${k}" class="${k===g.goal?'on':''}">${v.n}</button>`).join('')}</div></div>
     <div class="field"><label>Что есть в зале</label><div class="chips wrap" style="flex-wrap:wrap">${Object.keys(EQ).filter(k => k!=='plate').map(k => `<button class="chip ${g.eq.includes(k)?'on':''}" data-geq="${k}">${EQ[k]}</button>`).join('')}</div></div>
     <label class="row small" style="margin:6px 0"><input type="checkbox" id="gHeavy" ${g.noHeavy?'checked':''}> Без приседа со штангой и становой (заменять тренажёрами)</label>
@@ -402,7 +412,9 @@ function renderGen(){
   $('#view').innerHTML = h;
   $('#gName').onchange = e => { g.name = e.target.value; save(); };
   document.querySelectorAll('#gDays button').forEach(b => b.onclick = () => { g.days = +b.dataset.v; save(); renderGen(); });
-  document.querySelectorAll('#gCount button').forEach(b => b.onclick = () => { g.count = +b.dataset.v; save(); renderGen(); });
+  const setCnt = n => { g.count = Math.max(1, Math.min(40, Math.round(+n || 1))); save(); $('#gCnt').value = g.count; };
+  $('#gCntMinus').onclick = () => setCnt(g.count - 1); $('#gCntPlus').onclick = () => setCnt(g.count + 1);
+  $('#gCnt').onchange = e => setCnt(e.target.value);
   document.querySelectorAll('#gGoal button').forEach(b => b.onclick = () => { g.goal = b.dataset.v; save(); renderGen(); });
   $('#gSplit').onchange = e => { g.split = e.target.value; save(); renderGen(); };
   document.querySelectorAll('[data-cg]').forEach(b => b.onclick = () => { const i = +b.dataset.cday, k = b.dataset.cg; const d = g.custom[i] = g.custom[i] || [];
@@ -437,17 +449,22 @@ function schemeFor(g, e, isMain){
 function generate(g){
   const split = SPLITS[g.days].find(s => s.k === g.split) || SPLITS[g.days][0];
   const plan = split.k === 'custom'
-    ? g.custom.slice(0, g.days).map(gr => ({t: gr.length ? groupTitle(gr) : 'Свободный день', slots: customSlots(gr, g.count)}))
+    ? g.custom.slice(0, g.days).map(gr => ({t: gr.length ? groupTitle(gr) : 'Свободный день', slots: customSlots(gr)}))
     : split.d.map(tk => T[tk]);
   const days = plan.map((tpl, di) => { const used = new Set(); const items = [];
-    for (const slot of tpl.slots){
-      if (items.length >= g.count) break;
-      const e = pickFor(g, slot, used); if (!e) continue;
-      used.add(e.id); const sc = schemeFor(g, e, !!slot[2]);
-      items.push({uid: uid(), ex: e.id, name:'', mus: GROUPS[e.g], sets: sc[0], rest: sc[1], w: [], slot});
+    for (let round = 0; items.length < g.count && round < 8; round++){
+      let added = 0;
+      for (const slot0 of tpl.slots){
+        if (items.length >= g.count) break;
+        const slot = round ? [slot0[0], slot0[1]] : slot0;   // only the first round has the main lifts
+        const e = pickFor(g, slot, used); if (!e) continue;
+        used.add(e.id); added++; const sc = schemeFor(g, e, !!slot[2]);
+        items.push({uid: uid(), ex: e.id, name:'', mus: GROUPS[e.g], sets: sc[0], rest: sc[1], w: [], slot});
+      }
+      if (!added) break;
     }
     if (g.abs){ const a = pickFor(g, ['abs','*'], used); if (a) items.push({uid: uid(), ex: a.id, name:'', mus:'Пресс', sets:'3×12–15', rest:'1 мин', w:[], slot:['abs','*']}); }
-    return {id: uid(), title: `День ${di+1} - ${tpl.t}`, items};
+    return {id: uid(), title: `День ${di+1} - ${tpl.t}`, items, slots: tpl.slots.map(x => [x[0], x[1]])};
   });
   return {id: uid(), name: g.name || 'Новая программа', weeks: 4, days};
 }
@@ -458,8 +475,9 @@ function drawGen(){
     h += `<div class="list-sep">${esc(d.title)}</div>`;
     d.items.forEach((it, ii) => { const e = BY_ID[it.ex];
       h += `<div class="ex">${pic(e,'th')}<div class="ex-main" data-gopen="${it.ex}"><div class="ex-name">${esc(e.n)}</div><div class="ex-sub">${esc(it.sets)} · ⏱ ${esc(it.rest)} · ${EQ[e.e]}</div></div>
-        <button class="icon-btn" data-reroll="${di}:${ii}" aria-label="Другое упражнение">🔄</button></div>`; });
+        <button class="icon-btn" data-reroll="${di}:${ii}" aria-label="Другое упражнение">🔄</button><button class="icon-btn" data-gdel="${di}:${ii}" aria-label="Убрать">✕</button></div>`; });
     if (!d.items.length) h += `<div class="muted small">Под выбранное оборудование ничего не нашлось.</div>`;
+    h += `<div class="row" style="margin:6px 0 4px"><button class="btn sm" data-gadd="${di}">＋ Ещё упражнение</button><button class="btn sm" data-gpick="${di}">＋ Выбрать из базы</button></div>`;
   });
   h += `<div class="row" style="margin-top:12px"><button class="btn block" id="gAgain">🔄 Всё заново</button><button class="btn acc block" id="gSave">Сохранить программу</button></div>
     <p class="note">Сохранённая программа станет активной. Твоя программа из таблицы останется - переключиться можно в ⚙︎ на вкладке «Программа».</p>`;
@@ -472,10 +490,20 @@ function drawGen(){
     it.ex = e.id; const sc = schemeFor(S.genForm, e, !!(it.slot && it.slot[2])); it.sets = sc[0]; it.rest = sc[1]; it.mus = GROUPS[e.g];
     save(); drawGen();
   });
+  document.querySelectorAll('[data-gdel]').forEach(b => b.onclick = () => { const [di, ii] = b.dataset.gdel.split(':').map(Number); P.days[di].items.splice(ii, 1); save(); drawGen(); });
+  document.querySelectorAll('[data-gadd]').forEach(b => b.onclick = () => {
+    const d = P.days[+b.dataset.gadd]; const used = new Set(d.items.map(x => x.ex));
+    const slots = (d.slots && d.slots.length ? d.slots : d.items.map(x => x.slot || [BY_ID[x.ex].g, BY_ID[x.ex].s]));
+    const start = d.items.length % Math.max(1, slots.length); let e = null, slot = null;
+    for (let k = 0; k < slots.length && !e; k++){ slot = slots[(start + k) % slots.length]; e = pickFor(S.genForm, slot, used); }
+    if (!e){ toast('Под эти группы больше ничего не нашлось'); return; }
+    const sc = schemeFor(S.genForm, e, false); d.items.push({uid: uid(), ex: e.id, name:'', mus: GROUPS[e.g], sets: sc[0], rest: sc[1], w: [], slot}); save(); drawGen();
+  });
+  document.querySelectorAll('[data-gpick]').forEach(b => b.onclick = () => { genPick = +b.dataset.gpick; tab = 'base'; render(); window.scrollTo(0,0); });
   document.querySelectorAll('[data-gopen]').forEach(b => b.onclick = () => openExercise(b.dataset.gopen, {}));
   $('#gAgain').onclick = () => { S.gen = generate(S.genForm); save(); drawGen(); };
   $('#gSave').onclick = () => {
-    const P2 = JSON.parse(JSON.stringify(P)); P2.days.forEach(d => d.items.forEach(it => delete it.slot)); P2.id = uid();
+    const P2 = JSON.parse(JSON.stringify(P)); P2.days.forEach(d => { delete d.slots; d.items.forEach(it => delete it.slot); }); P2.id = uid();
     S.programs.push(P2); S.active = P2.id; S.day = 0; S.gen = null; save(); tab = 'program'; render(); toast('Программа сохранена');
   };
 }
