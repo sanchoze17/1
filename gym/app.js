@@ -3,8 +3,8 @@
 const DB = window.EX_DB;
 const BY_ID = Object.fromEntries(DB.map(e => [e.id, e]));
 const KEY = 'gymapp.v1';
-const APP_VER = '18';
-const APP_DATE = '24.12.2026';
+const APP_VER = '19';
+const APP_DATE = '25.12.2026';
 
 const GROUPS = {chest:'Грудь', back:'Спина', shoulders:'Плечи', traps:'Трапеции', biceps:'Бицепс', triceps:'Трицепс',
   quads:'Квадрицепс', hams:'Бицепс бедра', glutes:'Ягодицы', calves:'Икры', abs:'Пресс', lowback:'Поясница', forearms:'Предплечья', neck:'Шея', mobility:'Разминка'};
@@ -345,6 +345,33 @@ const SPLITS = {
   5: [{k:'bro', n:'Одна группа в день', d:['chest','back','legs','shoulders','arms']}, {k:'pplul', n:'Жим / тяга / ноги / верх / низ', d:['push','pull','legs','upper','lower']}],
   6: [{k:'ppl2', n:'Жим / тяга / ноги ×2', d:['push','pull','legs','push','pull','legs']}]
 };
+for (const n of Object.keys(SPLITS)) SPLITS[n].unshift({k:'custom', n:'Своя: группы на каждый день выбираю сам', d:[]});
+// what to pick for each muscle group on a custom day (main lifts first)
+const GROUP_SLOTS = {
+  chest:    [['chest','press',1],['chest','incline',1],['chest','fly'],['chest','press'],['chest','dip']],
+  back:     [['back','vertical',1],['back','row',1],['back','row'],['back','vertical'],['back','pullover']],
+  shoulders:[['shoulders','press',1],['shoulders','lateral'],['shoulders','rear'],['shoulders','press'],['shoulders','front']],
+  traps:    [['traps','*'],['traps','*']],
+  biceps:   [['biceps','curl'],['biceps','hammer'],['biceps','preacher'],['biceps','incline']],
+  triceps:  [['triceps','pushdown'],['triceps','overhead'],['triceps','lying'],['triceps','dip']],
+  quads:    [['quads','squat',1],['quads','squat'],['quads','ext'],['quads','lunge']],
+  hams:     [['hams','hinge',1],['hams','curl'],['hams','curl']],
+  glutes:   [['glutes','bridge',1],['glutes','abduct'],['glutes','bridge']],
+  calves:   [['calves','standing'],['calves','seated']],
+  abs:      [['abs','*'],['abs','*'],['abs','*']],
+  lowback:  [['lowback','*'],['lowback','*']],
+  forearms: [['forearms','*'],['forearms','*']]
+};
+const CUSTOM_GROUPS = Object.keys(GROUP_SLOTS);
+const CUSTOM_DEFAULT = [['chest','triceps'],['back','biceps'],['quads','hams','calves'],['shoulders','biceps','triceps'],['back','shoulders'],['quads','glutes']];
+function groupTitle(gr){ return gr.map((x, i) => i ? GROUPS[x].toLowerCase() : GROUPS[x]).join(' + '); }
+function customSlots(groups, count){
+  // big groups first, then take slots round-robin so each chosen group gets its share
+  const order = CUSTOM_GROUPS.filter(g => groups.includes(g));
+  const lists = order.map(g => GROUP_SLOTS[g].slice()); const out = [];
+  while (out.length < count && lists.some(l => l.length)) for (const l of lists){ if (l.length && out.length < count) out.push(l.shift()); }
+  return out;
+}
 const GOALS = {
   mass:  {n:'Масса', main:['4×6–8','2–3 мин'], comp:['3×8–10','2 мин'], iso:['3×10–12','1–1,5 мин'], calf:['4×12–15','1 мин']},
   power: {n:'Сила', main:['5×4–6','3 мин'], comp:['4×6–8','2–3 мин'], iso:['3×8–10','1,5 мин'], calf:['4×10–12','1,5 мин']},
@@ -354,12 +381,18 @@ function genDefaults(){ return {name:'Новая программа', days:4, sp
 function renderGen(){
   $('#topTitle').textContent = 'Генератор программ';
   const g = S.genForm = S.genForm || genDefaults();
+  if (!Array.isArray(g.custom)) g.custom = CUSTOM_DEFAULT.map(x => x.slice());
+  while (g.custom.length < g.days) g.custom.push(CUSTOM_DEFAULT[g.custom.length % CUSTOM_DEFAULT.length].slice());
   const splits = SPLITS[g.days]; if (!splits.some(s => s.k === g.split)) g.split = splits[0].k;
   let h = `<div class="card">
     <div class="field"><label>Название</label><input id="gName" value="${esc(g.name)}"></div>
     <div class="field"><label>Тренировок в неделю</label><div class="seg" id="gDays">${[2,3,4,5,6].map(n => `<button data-v="${n}" class="${n===g.days?'on':''}">${n}</button>`).join('')}</div></div>
     <div class="field"><label>Схема</label><select id="gSplit">${splits.map(s => `<option value="${s.k}" ${s.k===g.split?'selected':''}>${esc(s.n)}</option>`).join('')}</select></div>
-    <div class="field"><label>Упражнений за тренировку</label><div class="seg" id="gCount">${[4,5,6,7,8].map(n => `<button data-v="${n}" class="${n===g.count?'on':''}">${n}</button>`).join('')}</div></div>
+    ${g.split === 'custom' ? `<div class="field"><label>Группы мышц на каждый день</label>${Array.from({length: g.days}, (_, i) => `<div class="card" style="margin:6px 0;padding:10px">
+      <div class="small" style="margin-bottom:6px"><b>День ${i+1}</b>${(g.custom[i] || []).length ? ' - ' + esc(groupTitle(g.custom[i])) : ' - выбери группы'}</div>
+      <div class="chips" style="flex-wrap:wrap">${CUSTOM_GROUPS.map(k => `<button class="chip ${(g.custom[i] || []).includes(k)?'on':''}" data-cday="${i}" data-cg="${k}">${GROUPS[k]}</button>`).join('')}</div></div>`).join('')}
+    <p class="note" style="margin:4px 2px">Нажимай на группы, можно выбрать сколько угодно. Упражнения делятся между выбранными группами поровну, базовые идут первыми.</p></div>` : ''}
+  <div class="field"><label>Упражнений за тренировку</label><div class="seg" id="gCount">${[4,5,6,7,8].map(n => `<button data-v="${n}" class="${n===g.count?'on':''}">${n}</button>`).join('')}</div></div>
     <div class="field"><label>Цель</label><div class="seg" id="gGoal">${Object.entries(GOALS).map(([k,v]) => `<button data-v="${k}" class="${k===g.goal?'on':''}">${v.n}</button>`).join('')}</div></div>
     <div class="field"><label>Что есть в зале</label><div class="chips wrap" style="flex-wrap:wrap">${Object.keys(EQ).filter(k => k!=='plate').map(k => `<button class="chip ${g.eq.includes(k)?'on':''}" data-geq="${k}">${EQ[k]}</button>`).join('')}</div></div>
     <label class="row small" style="margin:6px 0"><input type="checkbox" id="gHeavy" ${g.noHeavy?'checked':''}> Без приседа со штангой и становой (заменять тренажёрами)</label>
@@ -371,7 +404,9 @@ function renderGen(){
   document.querySelectorAll('#gDays button').forEach(b => b.onclick = () => { g.days = +b.dataset.v; save(); renderGen(); });
   document.querySelectorAll('#gCount button').forEach(b => b.onclick = () => { g.count = +b.dataset.v; save(); renderGen(); });
   document.querySelectorAll('#gGoal button').forEach(b => b.onclick = () => { g.goal = b.dataset.v; save(); renderGen(); });
-  $('#gSplit').onchange = e => { g.split = e.target.value; save(); };
+  $('#gSplit').onchange = e => { g.split = e.target.value; save(); renderGen(); };
+  document.querySelectorAll('[data-cg]').forEach(b => b.onclick = () => { const i = +b.dataset.cday, k = b.dataset.cg; const d = g.custom[i] = g.custom[i] || [];
+    const j = d.indexOf(k); if (j >= 0) d.splice(j, 1); else d.push(k); save(); renderGen(); });
   document.querySelectorAll('[data-geq]').forEach(b => b.onclick = () => { const k = b.dataset.geq; g.eq = g.eq.includes(k) ? g.eq.filter(x => x!==k) : g.eq.concat(k); save(); renderGen(); });
   $('#gHeavy').onchange = e => { g.noHeavy = e.target.checked; save(); };
   $('#gAbs').onchange = e => { g.abs = e.target.checked; save(); };
@@ -401,8 +436,10 @@ function schemeFor(g, e, isMain){
 }
 function generate(g){
   const split = SPLITS[g.days].find(s => s.k === g.split) || SPLITS[g.days][0];
-  const days = split.d.map((tk, di) => {
-    const tpl = T[tk]; const used = new Set(); const items = [];
+  const plan = split.k === 'custom'
+    ? g.custom.slice(0, g.days).map(gr => ({t: gr.length ? groupTitle(gr) : 'Свободный день', slots: customSlots(gr, g.count)}))
+    : split.d.map(tk => T[tk]);
+  const days = plan.map((tpl, di) => { const used = new Set(); const items = [];
     for (const slot of tpl.slots){
       if (items.length >= g.count) break;
       const e = pickFor(g, slot, used); if (!e) continue;
