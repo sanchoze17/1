@@ -6,7 +6,7 @@
     if (e.g === 'cardio') return [2];
     if (e.g === 'biceps' && e.s === 'preacher' && has(e, /скотт|preacher/i) && e.e !== 'cable') return [1, 3];
     if (e.e === 'cable') return [3];
-    if (e.e === 'smith') return [1, 3];   // Смит есть на обоих этажах
+    if (e.e === 'smith' || has(e, /смит|smith/i)) return [1, 3];   // Смит есть на обоих этажах
     if (e.e === 'machine'){
       if (e.g === 'back') return [3];
       if (e.g === 'chest') return [1];

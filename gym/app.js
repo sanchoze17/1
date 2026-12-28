@@ -6,11 +6,11 @@ function floorsOf(e){ return (e && S && S.floors && S.floors[e.id]) || (window.d
 function floorTxt(e){ const f = floorsOf(e); return f.length ? f.join(' и ') + ' эт.' : 'этаж не указан'; }
 // a program item can carry its own name ("Махи в сторону в кроссовере") that points to a free-weight base exercise
 function itemFloors(it){ const e = BY_ID[it.ex]; if (!e) return [1];
-  if (!(S.floors && S.floors[e.id]) && it.name && it.name !== e.n){ if (/кроссовер|блок/i.test(it.name)) return [3]; if (/гантел|штанг|скамь|брусь/i.test(it.name)) return [1]; }
+  if (!(S.floors && S.floors[e.id]) && it.name && it.name !== e.n){ if (/смит/i.test(it.name)) return [1, 3]; if (/кроссовер|блок/i.test(it.name)) return [3]; if (/гантел|штанг|скамь|брусь/i.test(it.name)) return [1]; }
   return floorsOf(e); }
 function itemFloorTxt(it){ const f = itemFloors(it); return f.length ? f.join(' и ') + ' эт.' : 'этаж не указан'; }
 const KEY = 'gymapp.v1';
-const APP_VER = '22';
+const APP_VER = '23';
 const APP_DATE = '28.12.2026';
 
 const GROUPS = {chest:'Грудь', back:'Спина', shoulders:'Плечи', traps:'Трапеции', biceps:'Бицепс', triceps:'Трицепс',
