@@ -10,7 +10,7 @@ function itemFloors(it){ const e = BY_ID[it.ex]; if (!e) return [1];
   return floorsOf(e); }
 function itemFloorTxt(it){ const f = itemFloors(it); return f.length ? f.join(' и ') + ' эт.' : 'этаж не указан'; }
 const KEY = 'gymapp.v1';
-const APP_VER = '23';
+const APP_VER = '24';
 const APP_DATE = '28.12.2026';
 
 const GROUPS = {chest:'Грудь', back:'Спина', shoulders:'Плечи', traps:'Трапеции', biceps:'Бицепс', triceps:'Трицепс',

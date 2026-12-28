@@ -1,8 +1,11 @@
 /* Этажи зала Саши: 1 - свободные веса, скамьи, тренажёры на грудь, Скотт, гакк, жим ногами, брусья; 2 - кардио; 3 - спина, блоки, Скотт, тренажёры на бёдра */
 (function(){
   const has = (e, re) => re.test((e.n || '') + ' ' + (e.en || ''));
+  // точечные правки Саши
+  const FIX = {bk01: [1]};   // Хаммер Front Pulldown стоит на 1 этаже
   window.defaultFloors = function(e){
     if (!e) return [1];
+    if (FIX[e.id]) return FIX[e.id];
     if (e.g === 'cardio') return [2];
     if (e.g === 'biceps' && e.s === 'preacher' && has(e, /скотт|preacher/i) && e.e !== 'cable') return [1, 3];
     if (e.e === 'cable') return [3];
