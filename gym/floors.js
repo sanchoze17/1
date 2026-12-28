@@ -6,13 +6,15 @@
     if (e.g === 'cardio') return [2];
     if (e.g === 'biceps' && e.s === 'preacher' && has(e, /скотт|preacher/i) && e.e !== 'cable') return [1, 3];
     if (e.e === 'cable') return [3];
+    if (e.e === 'smith') return [1, 3];   // Смит есть на обоих этажах
     if (e.e === 'machine'){
       if (e.g === 'back') return [3];
       if (e.g === 'chest') return [1];
       if (e.g === 'quads') return (e.s === 'ext') ? [3] : [1];
       if (e.g === 'hams' || e.g === 'glutes') return [3];
-      if (e.g === 'calves') return has(e, /жим ногами|калф-пресс/i) ? [1] : [3];
+      if (e.g === 'calves') return has(e, /жим ногами|калф-пресс/i) ? [1] : [];   // Саша такие тренажёры пока не видел - без этажа
       if (e.g === 'biceps') return [1, 3];
+      if (e.g === 'shoulders') return [3];
       return [1];
     }
     if (e.e === 'body' && e.g === 'back') return [3];   // подтягивания - рядом с тренажёрами на спину

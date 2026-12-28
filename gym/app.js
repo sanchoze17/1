@@ -3,14 +3,14 @@
 const DB = window.EX_DB;
 const BY_ID = Object.fromEntries(DB.map(e => [e.id, e]));
 function floorsOf(e){ return (e && S && S.floors && S.floors[e.id]) || (window.defaultFloors ? defaultFloors(e) : [1]); }
-function floorTxt(e){ const f = floorsOf(e); return f.length ? f.join(' и ') + ' эт.' : ''; }
+function floorTxt(e){ const f = floorsOf(e); return f.length ? f.join(' и ') + ' эт.' : 'этаж не указан'; }
 // a program item can carry its own name ("Махи в сторону в кроссовере") that points to a free-weight base exercise
 function itemFloors(it){ const e = BY_ID[it.ex]; if (!e) return [1];
   if (!(S.floors && S.floors[e.id]) && it.name && it.name !== e.n){ if (/кроссовер|блок/i.test(it.name)) return [3]; if (/гантел|штанг|скамь|брусь/i.test(it.name)) return [1]; }
   return floorsOf(e); }
-function itemFloorTxt(it){ return itemFloors(it).join(' и ') + ' эт.'; }
+function itemFloorTxt(it){ const f = itemFloors(it); return f.length ? f.join(' и ') + ' эт.' : 'этаж не указан'; }
 const KEY = 'gymapp.v1';
-const APP_VER = '21';
+const APP_VER = '22';
 const APP_DATE = '28.12.2026';
 
 const GROUPS = {chest:'Грудь', back:'Спина', shoulders:'Плечи', traps:'Трапеции', biceps:'Бицепс', triceps:'Трицепс',
@@ -103,8 +103,8 @@ function renderProgram(){
     <button class="chip" id="addDay">＋ день</button></div>`;
   if (!d){ h += `<div class="empty">В программе нет дней. Добавь день или сгенерируй программу.</div>`; $('#view').innerHTML = h; bindDays(); return; }
   if (d.items.length){
-    const cnt = {}; d.items.forEach(it => { const f = itemFloors(it); const k = f.length > 1 ? 'any' : f[0]; cnt[k] = (cnt[k] || 0) + 1; });
-    const parts = [1,2,3].filter(f => cnt[f]).map(f => `${f} этаж - ${cnt[f]}`); if (cnt.any) parts.push(`где удобнее - ${cnt.any}`);
+    const cnt = {}; d.items.forEach(it => { const f = itemFloors(it); const k = !f.length ? 'none' : f.length > 1 ? 'any' : f[0]; cnt[k] = (cnt[k] || 0) + 1; });
+    const parts = [1,2,3].filter(f => cnt[f]).map(f => `${f} этаж - ${cnt[f]}`); if (cnt.any) parts.push(`где удобнее - ${cnt.any}`); if (cnt.none) parts.push(`без этажа - ${cnt.none}`);
     h += `<div class="floorsum">🏢 ${parts.join(' · ')}<button class="btn sm ghost" id="sortFloor">Упорядочить по этажам</button></div>`;
   }
   h += d.items.map((it, i) => {
@@ -135,7 +135,7 @@ function renderProgram(){
   $('#addEx').onclick = () => { tab = 'base'; pickTarget = {day: S.day}; render(); };
   const sf = $('#sortFloor'); if (sf) sf.onclick = () => {
     if (!confirm('Переставить упражнения этого дня так, чтобы сначала шёл один этаж, потом другой? Веса и подходы сохранятся.')) return;
-    const fk = it => { const f = itemFloors(it); return f.length > 1 ? 0 : f[0]; };
+    const fk = it => { const f = itemFloors(it); return f.length === 1 ? f[0] : 0; };
     const first = fk(d.items[0]) || 1; let cur = first;
     // keep current floor of the first exercise first, flexible ones stay with whatever floor is current at their position
     const key = it => { const k = fk(it); return k === 0 ? null : (k === first ? 0 : k); };
@@ -316,7 +316,6 @@ function openExercise(id, ctx){
   body.querySelectorAll('[data-fl]').forEach(b => b.onclick = () => {
     const f = +b.dataset.fl; let cur = floorsOf(e).slice();
     cur = cur.includes(f) ? cur.filter(x => x !== f) : [...cur, f].sort();
-    if (!cur.length) { toast('Нужен хотя бы один этаж'); return; }
     S.floors = S.floors || {}; S.floors[e.id] = cur; save(); openExercise(id, ctx); if (tab === 'program') renderProgram(); else if (tab === 'base') drawBaseList();
   });
   const fr = $('#flReset'); if (fr) fr.onclick = () => { delete S.floors[e.id]; save(); openExercise(id, ctx); if (tab === 'program') renderProgram(); else if (tab === 'base') drawBaseList(); };
