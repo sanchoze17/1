@@ -2,9 +2,16 @@
 'use strict';
 const DB = window.EX_DB;
 const BY_ID = Object.fromEntries(DB.map(e => [e.id, e]));
+function floorsOf(e){ return (e && S && S.floors && S.floors[e.id]) || (window.defaultFloors ? defaultFloors(e) : [1]); }
+function floorTxt(e){ const f = floorsOf(e); return f.length ? f.join(' и ') + ' эт.' : ''; }
+// a program item can carry its own name ("Махи в сторону в кроссовере") that points to a free-weight base exercise
+function itemFloors(it){ const e = BY_ID[it.ex]; if (!e) return [1];
+  if (!(S.floors && S.floors[e.id]) && it.name && it.name !== e.n){ if (/кроссовер|блок/i.test(it.name)) return [3]; if (/гантел|штанг|скамь|брусь/i.test(it.name)) return [1]; }
+  return floorsOf(e); }
+function itemFloorTxt(it){ return itemFloors(it).join(' и ') + ' эт.'; }
 const KEY = 'gymapp.v1';
-const APP_VER = '20';
-const APP_DATE = '25.12.2026';
+const APP_VER = '21';
+const APP_DATE = '28.12.2026';
 
 const GROUPS = {chest:'Грудь', back:'Спина', shoulders:'Плечи', traps:'Трапеции', biceps:'Бицепс', triceps:'Трицепс',
   quads:'Квадрицепс', hams:'Бицепс бедра', glutes:'Ягодицы', calves:'Икры', abs:'Пресс', lowback:'Поясница', forearms:'Предплечья', neck:'Шея', mobility:'Разминка'};
@@ -95,6 +102,11 @@ function renderProgram(){
   let h = `<div class="days">${p.days.map((x,i) => `<button class="chip ${i===S.day?'on':''}" data-day="${i}">${esc(x.title)}</button>`).join('')}
     <button class="chip" id="addDay">＋ день</button></div>`;
   if (!d){ h += `<div class="empty">В программе нет дней. Добавь день или сгенерируй программу.</div>`; $('#view').innerHTML = h; bindDays(); return; }
+  if (d.items.length){
+    const cnt = {}; d.items.forEach(it => { const f = itemFloors(it); const k = f.length > 1 ? 'any' : f[0]; cnt[k] = (cnt[k] || 0) + 1; });
+    const parts = [1,2,3].filter(f => cnt[f]).map(f => `${f} этаж - ${cnt[f]}`); if (cnt.any) parts.push(`где удобнее - ${cnt.any}`);
+    h += `<div class="floorsum">🏢 ${parts.join(' · ')}<button class="btn sm ghost" id="sortFloor">Упорядочить по этажам</button></div>`;
+  }
   h += d.items.map((it, i) => {
     const e = BY_ID[it.ex];
     const weeks = Math.max(p.weeks || 4, (it.w || []).length);
@@ -104,7 +116,7 @@ function renderProgram(){
       <div>${pic(e,'th')}<div class="num" style="margin:6px auto 0">${i+1}</div></div>
       <div class="item-main">
         <div class="item-name" data-open="${it.uid}">${esc(exName(it))}</div>
-        <div class="item-mus">${esc(it.mus || (e ? GROUPS[e.g] : ''))}</div>
+        <div class="item-mus">${esc(it.mus || (e ? GROUPS[e.g] : ''))}${e ? ` · <span class="floor">${itemFloorTxt(it)}</span>` : ''}</div>
         <div class="item-meta">
           <button class="pill" data-edit="${it.uid}">${esc(it.sets || '3×10')}</button>
           <button class="pill rest" data-rest="${esc(it.rest)}">⏱ ${esc(it.rest || '1,5 мин')}</button>
@@ -121,6 +133,17 @@ function renderProgram(){
   $('#view').innerHTML = h;
   bindDays();
   $('#addEx').onclick = () => { tab = 'base'; pickTarget = {day: S.day}; render(); };
+  const sf = $('#sortFloor'); if (sf) sf.onclick = () => {
+    if (!confirm('Переставить упражнения этого дня так, чтобы сначала шёл один этаж, потом другой? Веса и подходы сохранятся.')) return;
+    const fk = it => { const f = itemFloors(it); return f.length > 1 ? 0 : f[0]; };
+    const first = fk(d.items[0]) || 1; let cur = first;
+    // keep current floor of the first exercise first, flexible ones stay with whatever floor is current at their position
+    const key = it => { const k = fk(it); return k === 0 ? null : (k === first ? 0 : k); };
+    const idx = d.items.map((it, i) => [it, i, key(it)]);
+    let last = 0; idx.forEach(x => { if (x[2] === null) x[2] = last; else last = x[2]; });
+    d.items = idx.sort((a, b) => a[2] - b[2] || a[1] - b[1]).map(x => x[0]);
+    save(); renderProgram(); toast('Готово: сначала ' + first + ' этаж');
+  };
   const view = $('#view');
   view.querySelectorAll('[data-w]').forEach(inp => inp.addEventListener('change', () => {
     const it = findItem(inp.dataset.w); if (!it) return;
@@ -194,7 +217,7 @@ function openProgramMenu(){
 }
 
 /* ---------- BASE ---------- */
-let baseQ = '', baseG = '', baseE = '', pickTarget = null, genPick = null;
+let baseQ = '', baseG = '', baseE = '', baseF = 0, pickTarget = null, genPick = null;
 function renderBase(){
   $('#topTitle').textContent = (pickTarget || genPick !== null) ? 'Выбери упражнение' : 'База упражнений';
   if (genPick !== null) { $('#topActions').innerHTML = `<button class="btn sm" id="cancelPick">Отмена</button>`; $('#cancelPick').onclick = () => { genPick = null; tab = 'gen'; render(); }; }
@@ -203,8 +226,10 @@ function renderBase(){
   let h = `<input class="search" id="q" type="search" placeholder="Поиск: жим, бицепс, тренажёр…" value="${esc(baseQ)}">
     <div class="chips">${['',...gs].map(g => `<button class="chip ${g===baseG?'on':''}" data-g="${g}">${g ? GROUPS[g] : 'Все'}</button>`).join('')}</div>
     <div class="chips">${['',...Object.keys(EQ)].map(e => `<button class="chip ${e===baseE?'on':''}" data-e="${e}">${e ? EQ[e] : 'Любое оборудование'}</button>`).join('')}</div>
+    <div class="chips">${[0,1,3].map(f => `<button class="chip ${f===baseF?'on':''}" data-f="${f}">${f ? f + ' этаж' : 'Любой этаж'}</button>`).join('')}</div>
     <div id="baseList"></div>`;
   $('#view').innerHTML = h;
+  document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { baseF = +b.dataset.f; renderBase(); });
   $('#q').oninput = e => { baseQ = e.target.value; drawBaseList(); };
   document.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { baseG = b.dataset.g; renderBase(); });
   document.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { baseE = b.dataset.e; renderBase(); });
@@ -216,7 +241,7 @@ function drawBaseList(){
   const q = baseQ.trim().toLowerCase();
   const words = q.split(/\s+/).filter(Boolean);
   const order = Object.keys(GROUPS);
-  const list = DB.filter(e => !e.hide && (!baseG || e.g === baseG) && (!baseE || e.e === baseE) &&
+  const list = DB.filter(e => !e.hide && (!baseG || e.g === baseG) && (!baseE || e.e === baseE) && (!baseF || floorsOf(e).includes(baseF)) &&
     words.every(w => (e.n + ' ' + e.en + ' ' + GROUPS[e.g] + ' ' + EQ[e.e]).toLowerCase().includes(w)))
     .sort((a,b) => order.indexOf(a.g) - order.indexOf(b.g) || subIdx(a) - subIdx(b) || EQ_ORDER.indexOf(a.e) - EQ_ORDER.indexOf(b.e) || (a.photo === b.photo ? 0 : a.photo ? -1 : 1) || a.n.localeCompare(b.n, 'ru'));
   let h = `<div class="muted small" style="margin:2px 2px 8px">Найдено: ${list.length} · версия ${APP_VER}</div>`;
@@ -226,7 +251,7 @@ function drawBaseList(){
     const sk = e.g + '/' + e.s;
     if (baseG && !q && SUBS[e.g] && SUBS[e.g][e.s] && sk !== lastS){ h += `<div class="list-sep">${SUBS[e.g][e.s]}</div>`; lastS = sk; }
     h += `<div class="ex" data-id="${e.id}">${pic(e,'th')}<div class="ex-main"><div class="ex-name">${esc(e.n)}</div>
-      <div class="ex-sub">${GROUPS[e.g]} · ${EQ[e.e]}${e.m==='compound' ? ' · базовое' : ''}${e.vars ? ' · вариантов: ' + (e.vars.length + 1) : ''}</div></div>
+      <div class="ex-sub">${GROUPS[e.g]} · ${EQ[e.e]} · <span class="floor">${floorTxt(e)}</span>${e.m==='compound' ? ' · базовое' : ''}${e.vars ? ' · вариантов: ' + (e.vars.length + 1) : ''}</div></div>
       <button class="icon-btn add" data-add="${e.id}" aria-label="Добавить">＋</button></div>`;
   }
   if (!list.length) h += `<div class="empty">Ничего не нашлось. Попробуй другое слово.</div>`;
@@ -260,14 +285,17 @@ function openExercise(id, ctx){
   const e = BY_ID[id]; if (!e) return;
   const it = ctx.item ? findItem(ctx.item) : null;
   const alt = alternatives(e);
+  const myF = floorsOf(e), sameF = x => floorsOf(x).some(f => myF.includes(f)) ? 0 : 1;
+  ['same','near','other'].forEach(k => { if (alt[k]) alt[k] = alt[k].map((x, i) => [x, i]).sort((a, b) => sameF(a[0]) - sameF(b[0]) || a[1] - b[1]).map(x => x[0]); });
   const altRow = x => `<div class="ex" data-alt="${x.id}">${pic(x,'th')}<div class="ex-main"><div class="ex-name">${esc(x.n)}</div>
-      <div class="ex-sub">${EQ[x.e]}${x.g !== e.g ? ' · ' + GROUPS[x.g] : ''}</div></div>
+      <div class="ex-sub">${EQ[x.e]} · <span class="floor">${floorTxt(x)}</span>${x.g !== e.g ? ' · ' + GROUPS[x.g] : ''}</div></div>
       ${it ? `<button class="btn sm acc" data-use="${x.id}">Заменить</button>` : `<button class="icon-btn" data-add="${x.id}">＋</button>`}</div>`;
   const yt = 'https://www.youtube.com/results?search_query=' + encodeURIComponent((it && it.name ? it.name : e.n) + ' техника выполнения');
   let h = `${pic(e,'big')}
     <h3>${esc(it && it.name ? it.name : e.n)}</h3>
     <div class="en">${it && it.name && it.name !== e.n ? 'В базе: ' + esc(e.n) + ' · ' : ''}${esc(e.en)}</div>
     <div style="margin-top:8px"><span class="tag acc">${GROUPS[e.g]}</span><span class="tag blue">${EQ[e.e]}</span><span class="tag">${e.m==='compound'?'Базовое':'Изолирующее'}</span>${SUBS[e.g] && SUBS[e.g][e.s] ? `<span class="tag">${SUBS[e.g][e.s]}</span>` : ''}</div>
+    <div class="floorpick">🏢 Этаж в твоём зале: ${[1,2,3].map(f => `<button class="chip ${myF.includes(f)?'on':''}" data-fl="${f}">${f}</button>`).join('')}${S.floors && S.floors[e.id] ? `<button class="btn sm ghost" id="flReset">как было</button>` : ''}</div>
     <div class="cue">${esc(e.c)}</div>
     ${e.vars ? `<p class="note" style="margin:6px 0">Варианты: ${e.vars.map(esc).join(', ')}. Это то же упражнение, меняется только хват или постановка.</p>` : ''}
     ${e.hide && e.of && BY_ID[e.of] ? `<p class="note" style="margin:6px 0">Это вариант упражнения «${esc(BY_ID[e.of].n)}».</p>` : ''}
@@ -285,6 +313,13 @@ function openExercise(id, ctx){
   openSheet(h);
   const body = $('#sheetBody');
   if (ctx.focusAlt) setTimeout(() => $('#altHead').scrollIntoView({behavior:'smooth', block:'start'}), 280);
+  body.querySelectorAll('[data-fl]').forEach(b => b.onclick = () => {
+    const f = +b.dataset.fl; let cur = floorsOf(e).slice();
+    cur = cur.includes(f) ? cur.filter(x => x !== f) : [...cur, f].sort();
+    if (!cur.length) { toast('Нужен хотя бы один этаж'); return; }
+    S.floors = S.floors || {}; S.floors[e.id] = cur; save(); openExercise(id, ctx); if (tab === 'program') renderProgram(); else if (tab === 'base') drawBaseList();
+  });
+  const fr = $('#flReset'); if (fr) fr.onclick = () => { delete S.floors[e.id]; save(); openExercise(id, ctx); if (tab === 'program') renderProgram(); else if (tab === 'base') drawBaseList(); };
   const xa = $('#xAdd'); if (xa) xa.onclick = () => { closeSheet(); setTimeout(() => addToProgram(id), 260); };
   body.querySelectorAll('[data-use]').forEach(b => b.onclick = ev => {
     ev.stopPropagation();
@@ -474,7 +509,7 @@ function drawGen(){
   P.days.forEach((d, di) => {
     h += `<div class="list-sep">${esc(d.title)}</div>`;
     d.items.forEach((it, ii) => { const e = BY_ID[it.ex];
-      h += `<div class="ex">${pic(e,'th')}<div class="ex-main" data-gopen="${it.ex}"><div class="ex-name">${esc(e.n)}</div><div class="ex-sub">${esc(it.sets)} · ⏱ ${esc(it.rest)} · ${EQ[e.e]}</div></div>
+      h += `<div class="ex">${pic(e,'th')}<div class="ex-main" data-gopen="${it.ex}"><div class="ex-name">${esc(e.n)}</div><div class="ex-sub">${esc(it.sets)} · ⏱ ${esc(it.rest)} · ${EQ[e.e]} · <span class="floor">${floorTxt(e)}</span></div></div>
         <button class="icon-btn" data-reroll="${di}:${ii}" aria-label="Другое упражнение">🔄</button><button class="icon-btn" data-gdel="${di}:${ii}" aria-label="Убрать">✕</button></div>`; });
     if (!d.items.length) h += `<div class="muted small">Под выбранное оборудование ничего не нашлось.</div>`;
     h += `<div class="row" style="margin:6px 0 4px"><button class="btn sm" data-gadd="${di}">＋ Ещё упражнение</button><button class="btn sm" data-gpick="${di}">＋ Выбрать из базы</button></div>`;
